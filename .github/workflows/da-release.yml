@@ -1,0 +1,55 @@
+name: DA-Release-Pipeline
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'solutions/**'
+      - 'ibm_catalog.json'
+      - '.catalog-onboard-pipeline.yaml'
+      - 'catalogValidationValues.json.template'
+      - '.releaserc-da'
+  workflow_dispatch:
+
+jobs:
+  da-release:
+    name: Release DA & Trigger Catalog Onboarding
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+          token: ${{ secrets.GH_TOKEN || github.token }}
+
+      - name: Setup Node.js for Semantic Release
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Semantic Release & Plugins
+        run: |
+          npm install --no-save \
+            semantic-release \
+            @semantic-release/commit-analyzer \
+            @semantic-release/release-notes-generator \
+            @semantic-release/github \
+            @semantic-release/git \
+            @semantic-release/exec
+
+      - name: Run Semantic Release for DA
+        env:
+          GITHUB_TOKEN: ${{ secrets.GH_TOKEN || github.token }}
+          CATALOG_TEKTON_WEBHOOK_URL: ${{ secrets.DA_CATALOG_TEKTON_WEBHOOK_URL || secrets.CATALOG_TEKTON_WEBHOOK_URL }}
+          CATALOG_TEKTON_WEBHOOK_TOKEN: ${{ secrets.DA_CATALOG_TEKTON_WEBHOOK_TOKEN || secrets.CATALOG_TEKTON_WEBHOOK_TOKEN }}
+          CATALOG_PUBLISH_APIKEY: ${{ secrets.DA_CATALOG_PUBLISH_APIKEY || secrets.CATALOG_PUBLISH_APIKEY }}
+          CATALOG_VALIDATION_APIKEY: ${{ secrets.DA_CATALOG_VALIDATION_APIKEY || secrets.CATALOG_VALIDATION_APIKEY }}
+        run: |
+          npx semantic-release --extends ./.releaserc-da
