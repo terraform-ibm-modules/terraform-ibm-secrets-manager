@@ -1,0 +1,60 @@
+{
+  "tagFormat": "da-v${version}",
+  "branches": [
+    "main"
+  ],
+  "plugins": [
+    [
+      "@semantic-release/commit-analyzer",
+      {
+        "preset": "angular",
+        "releaseRules": [
+          {
+            "scope": "da",
+            "release": "minor"
+          },
+          {
+            "scope": "solution",
+            "release": "minor"
+          },
+          {
+            "scope": "catalog",
+            "release": "patch"
+          },
+          {
+            "type": "feat",
+            "release": "minor"
+          },
+          {
+            "type": "fix",
+            "release": "patch"
+          },
+          {
+            "type": "perf",
+            "release": "patch"
+          }
+        ]
+      }
+    ],
+    "@semantic-release/release-notes-generator",
+    "@semantic-release/github",
+    [
+      "@semantic-release/git",
+      {
+        "assets": "false"
+      }
+    ],
+    [
+      "@semantic-release/exec",
+      {
+        "successCmd": "echo \"DA_SEMVER_VERSION=${nextRelease.version}\" >> $GITHUB_ENV"
+      }
+    ],
+    [
+      "@semantic-release/exec",
+      {
+        "publishCmd": "./ci/trigger-catalog-onboarding-pipeline.sh --version=da-v${nextRelease.version}"
+      }
+    ]
+  ]
+}
