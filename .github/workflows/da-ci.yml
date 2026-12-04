@@ -6,8 +6,15 @@ permissions:
   pull-requests: write
   issues: write
 
-# Triggered via PR comment (/test-da) or manual workflow_dispatch
 on:
+  pull_request:
+    paths:
+      - 'solutions/**'
+      - 'ibm_catalog.json'
+      - '.catalog-onboard-pipeline.yaml'
+      - 'catalogValidationValues.json.template'
+      - 'tests/da_pr_test.go'
+      - '.releaserc-da'
   issue_comment:
     types:
       - created
@@ -17,6 +24,7 @@ jobs:
   da-test:
     name: Run DA PR Tests
     if: |
+      github.event_name == 'pull_request' ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request && contains(github.event.comment.body, '/test-da'))
     runs-on: ubuntu-latest
