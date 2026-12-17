@@ -270,6 +270,7 @@ module "hsm_destination" {
   ha_group                    = var.hsm_destination.ha_group
   paths                       = var.hsm_destination.paths
   client_certificate          = var.hsm_destination.client_certificate
+  signing_ca_private_key      = var.hsm_client_signing_ca_private_key
   apply_destination           = var.hsm_destination.apply_destination
   run_path_health_check       = var.hsm_destination.run_path_health_check
 }

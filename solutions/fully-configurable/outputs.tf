@@ -55,5 +55,5 @@ output "hsm_destination_id" {
 
 output "hsm_client_certificate_csr" {
   value       = module.secrets_manager.hsm_client_certificate_csr
-  description = "CSR of the HSM client certificate. Sign it with your HSM CA and pass it in `hsm_destination.client_certificate.signed_cert`."
+  description = "CSR of the HSM client certificate. Only needed when the certificate is signed outside of Terraform (`hsm_destination.client_certificate.signed_cert`)."
 }

@@ -28,7 +28,7 @@ output "client_certificate_id" {
 }
 
 output "client_certificate_csr" {
-  description = "PEM CSR of the client certificate. Sign it with your HSM CA and pass the result as `client_certificate.signed_cert`."
+  description = "PEM CSR of the client certificate. Only needed when the certificate is signed outside of Terraform (`client_certificate.signed_cert`)."
   value       = ibm_sm_hsm_client_certificate.client_certificate.csr
 }
 

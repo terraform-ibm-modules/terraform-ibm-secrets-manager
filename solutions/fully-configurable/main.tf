@@ -189,14 +189,15 @@ module "secrets_manager" {
   kms_key_crn                       = local.kms_key_crn
   skip_kms_iam_authorization_policy = var.skip_secrets_manager_kms_iam_auth_policy || local.create_cross_account_auth_policy
   # event notifications dependency
-  enable_event_notification        = local.enable_event_notifications
-  existing_en_instance_crn         = local.enable_event_notifications ? var.existing_event_notifications_instance_crn : null
-  skip_en_iam_authorization_policy = var.skip_secrets_manager_event_notifications_iam_auth_policy
-  cbr_rules                        = var.secrets_manager_cbr_rules
-  endpoint_type                    = var.secrets_manager_endpoint_type
-  allowed_network                  = var.allowed_network
-  secrets                          = local.secret_groups_with_prefix
-  hsm_destination                  = var.hsm_destination
+  enable_event_notification         = local.enable_event_notifications
+  existing_en_instance_crn          = local.enable_event_notifications ? var.existing_event_notifications_instance_crn : null
+  skip_en_iam_authorization_policy  = var.skip_secrets_manager_event_notifications_iam_auth_policy
+  cbr_rules                         = var.secrets_manager_cbr_rules
+  endpoint_type                     = var.secrets_manager_endpoint_type
+  allowed_network                   = var.allowed_network
+  secrets                           = local.secret_groups_with_prefix
+  hsm_destination                   = var.hsm_destination
+  hsm_client_signing_ca_private_key = var.hsm_client_signing_ca_private_key
 }
 
 data "ibm_resource_instance" "existing_sm" {

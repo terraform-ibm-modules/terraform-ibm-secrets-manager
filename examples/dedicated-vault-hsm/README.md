@@ -13,13 +13,10 @@ An example that provisions a Vault Dedicated plan instance of Secrets Manager an
 
 You need an HSM reachable through a private path gateway, its HA group label, serial numbers and Server CA certificate.
 
-The client certificate must be signed by your HSM CA outside of Terraform, so the example runs in two steps:
-
-1. Apply without `hsm_client_signed_cert`. Read the CSR from the `hsm_client_certificate_csr` output.
-2. Sign the CSR, set `hsm_client_signed_cert` to the signed PEM certificate, and apply again. The certificate is activated and the destination is applied to the Vault instance.
+You also need the certificate and private key of the CA that the HSM trusts for client certificates. The module signs the client certificate CSR with this CA and activates it, so everything is done in a single apply. The CA private key is stored in the Terraform state, so keep the state encrypted and access restricted.
 
 The following resources are provisioned by this example:
 
 - A new resource group, if an existing one is not passed in.
 - A `dedicated` plan instance of Secrets Manager.
-- An HSM destination with one HA group, one path with its active Server CA, and a client certificate.
+- An HSM destination with one HA group, one path with its active Server CA, and an active client certificate. The destination is applied to the Vault instance.

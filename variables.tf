@@ -269,16 +269,31 @@ variable "hsm_destination" {
     client_certificate = object({
       name        = string
       description = optional(string)
+      signing_ca = optional(object({
+        cert_pem              = string
+        validity_period_hours = optional(number, 8760)
+      }))
       signed_cert = optional(string)
     })
     apply_destination     = optional(bool, true)
     run_path_health_check = optional(bool, false)
   })
-  description = "Configuration of an on-premises HSM destination for a Vault Dedicated instance. Only supported with the `dedicated` plan. Leave `client_certificate.signed_cert` unset on the first apply, sign the CSR from the `hsm_client_certificate_csr` output, then set it and apply again. [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform)."
+  description = "Configuration of an on-premises HSM destination for a Vault Dedicated instance. Only supported with the `dedicated` plan. Set `client_certificate.signing_ca` to the certificate of the CA trusted by the HSM, and its private key in `hsm_client_signing_ca_private_key`, to sign and activate the client certificate in the same apply, or set `client_certificate.signed_cert` to a certificate signed outside of Terraform (CSR in the `hsm_client_certificate_csr` output). [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform)."
   default     = null
 
   validation {
     condition     = var.hsm_destination == null || var.existing_sm_instance_crn != null || var.sm_service_plan == "dedicated"
     error_message = "The `hsm_destination` input is only supported with the `dedicated` plan."
+  }
+}
+
+variable "hsm_client_signing_ca_private_key" {
+  type        = string
+  description = "PEM private key of the CA in `hsm_destination.client_certificate.signing_ca`. Used to sign the HSM client certificate. It is stored in the Terraform state."
+  sensitive   = true
+  default     = null
+  validation {
+    condition     = try(var.hsm_destination.client_certificate.signing_ca, null) == null || var.hsm_client_signing_ca_private_key != null
+    error_message = "`hsm_client_signing_ca_private_key` is required when `hsm_destination.client_certificate.signing_ca` is set."
   }
 }

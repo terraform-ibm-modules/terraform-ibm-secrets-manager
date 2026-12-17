@@ -350,6 +350,9 @@
               }
             },
             {
+              "key": "hsm_client_signing_ca_private_key"
+            },
+            {
               "key": "existing_secrets_manager_crn",
               "display_name": "existing_secrets_manager_instance",
               "value_constraints": [

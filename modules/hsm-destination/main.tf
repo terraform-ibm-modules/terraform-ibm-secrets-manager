@@ -3,7 +3,9 @@
 ##############################################################################
 
 locals {
-  activate_client_cert = var.client_certificate.signed_cert != null
+  sign_in_terraform    = var.client_certificate.signing_ca != null
+  activate_client_cert = local.sign_in_terraform || var.client_certificate.signed_cert != null
+  signed_cert          = local.sign_in_terraform ? tls_locally_signed_cert.client_certificate[0].cert_pem : var.client_certificate.signed_cert
 }
 
 resource "ibm_sm_hsm_destination" "destination" {
@@ -73,13 +75,23 @@ resource "ibm_sm_hsm_client_certificate" "client_certificate" {
   description    = var.client_certificate.description
 }
 
+# Sign the platform-generated CSR with the CA trusted by the HSM, so the certificate is activated in the same apply
+resource "tls_locally_signed_cert" "client_certificate" {
+  count                 = local.sign_in_terraform ? 1 : 0
+  cert_request_pem      = ibm_sm_hsm_client_certificate.client_certificate.csr
+  ca_cert_pem           = var.client_certificate.signing_ca.cert_pem
+  ca_private_key_pem    = var.signing_ca_private_key
+  validity_period_hours = var.client_certificate.signing_ca.validity_period_hours
+  allowed_uses          = ["digital_signature", "key_encipherment", "client_auth"]
+}
+
 resource "ibm_sm_hsm_client_certificate_activation" "client_certificate_activation" {
   count          = local.activate_client_cert ? 1 : 0
   instance_id    = var.existing_sm_instance_guid
   region         = var.existing_sm_instance_region
   destination_id = ibm_sm_hsm_destination.destination.destination_id
   cert_id        = ibm_sm_hsm_client_certificate.client_certificate.cert_id
-  signed_cert    = var.client_certificate.signed_cert
+  signed_cert    = local.signed_cert
 }
 
 resource "ibm_sm_hsm_destination_apply" "destination_apply" {

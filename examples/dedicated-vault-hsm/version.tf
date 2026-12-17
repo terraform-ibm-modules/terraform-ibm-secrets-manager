@@ -7,5 +7,9 @@ terraform {
       source  = "IBM-Cloud/ibm"
       version = ">= 2.12.0"
     }
+    tls = {
+      source  = "hashicorp/tls"
+      version = ">= 4.0.0"
+    }
   }
 }

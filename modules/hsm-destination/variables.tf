@@ -65,14 +65,22 @@ variable "client_certificate" {
   type = object({
     name        = string
     description = optional(string)
+    signing_ca = optional(object({
+      cert_pem              = string
+      validity_period_hours = optional(number, 8760)
+    }))
     signed_cert = optional(string)
   })
-  description = "Client certificate of the HSM destination. On the first apply, leave `signed_cert` unset and get the CSR from the `client_certificate_csr` output. Sign it with your HSM CA, then set `signed_cert` to the signed PEM certificate and apply again to activate the certificate."
+  description = "Client certificate of the HSM destination. Set `signing_ca` to the PEM certificate of the CA trusted by the HSM, and `signing_ca_private_key` to its private key: the CSR is signed and the certificate is activated in the same apply. If the CA key can not be given to Terraform, set `signed_cert` to a certificate signed outside of Terraform instead (the CSR is in the `client_certificate_csr` output)."
+  validation {
+    condition     = !(var.client_certificate.signing_ca != null && var.client_certificate.signed_cert != null)
+    error_message = "Set only one of `client_certificate.signing_ca` or `client_certificate.signed_cert`."
+  }
 }
 
 variable "apply_destination" {
   type        = bool
-  description = "Whether to apply the destination configuration to the Vault instance. Takes effect only when `client_certificate.signed_cert` is set."
+  description = "Whether to apply the destination configuration to the Vault instance. Takes effect only when the client certificate is activated (`signing_ca` or `signed_cert` is set)."
   default     = true
 }
 
@@ -80,4 +88,15 @@ variable "run_path_health_check" {
   type        = bool
   description = "Whether to run a health check on every path after it is built."
   default     = false
+}
+
+variable "signing_ca_private_key" {
+  type        = string
+  description = "PEM private key of the CA in `client_certificate.signing_ca`. Required when `signing_ca` is set. It is stored in the Terraform state."
+  sensitive   = true
+  default     = null
+  validation {
+    condition     = var.client_certificate.signing_ca == null || var.signing_ca_private_key != null
+    error_message = "`signing_ca_private_key` is required when `client_certificate.signing_ca` is set."
+  }
 }

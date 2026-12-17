@@ -4,12 +4,12 @@ You can use this submodule to connect an existing Secrets Manager Vault Dedicate
 
 See [Configuring HSM destinations](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform).
 
-### Two-step flow
+### Client certificate signing
 
-The client certificate must be signed by your HSM CA outside of Terraform:
+The HSM only accepts a client certificate signed by a CA it trusts. Secrets Manager generates the key and the CSR, and the certificate must be signed and uploaded before the destination can be applied. Two ways are supported:
 
-1. Apply with `client_certificate.signed_cert` unset. Read the CSR from the `client_certificate_csr` output.
-2. Sign the CSR, set `client_certificate.signed_cert` to the signed PEM, and apply again. The certificate is activated and the destination is applied.
+- `signing_ca` (recommended): pass the PEM certificate of the CA in `signing_ca` and its private key in `signing_ca_private_key`. The module signs the CSR with the `hashicorp/tls` provider, activates the certificate and applies the destination in a single apply. The CA private key is stored in the Terraform state, so keep the state encrypted and access restricted (for example, read the key from Secrets Manager or Key Protect instead of a file).
+- `signed_cert`: if your CA key can not be used by Terraform, sign the CSR from the `client_certificate_csr` output outside of Terraform and pass the signed certificate. Until it is set, the destination is created but not applied.
 
 ### Usage
 
@@ -39,9 +39,12 @@ module "hsm_destination" {
   }
 
   client_certificate = {
-    name        = "hsm-client-cert"
-    signed_cert = null # set to file("signed_client_cert.pem") on the second apply
+    name = "hsm-client-cert"
+    signing_ca = {
+      cert_pem = file("hsm_client_ca.pem")
+    }
   }
+  signing_ca_private_key = var.hsm_client_ca_private_key # pragma: allowlist secret
 }
 ```
 
@@ -52,6 +55,7 @@ module "hsm_destination" {
 | ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0 |
 | <a name="requirement_ibm"></a> [ibm](#requirement\_ibm) | >= 2.12.0, < 3.0.0 |
+| <a name="requirement_tls"></a> [tls](#requirement\_tls) | >= 4.0.0, < 5.0.0 |
 
 ### Modules
 
@@ -70,13 +74,14 @@ No modules.
 | [ibm_sm_hsm_path_build.path_build](https://registry.terraform.io/providers/IBM-Cloud/ibm/latest/docs/resources/sm_hsm_path_build) | resource |
 | [ibm_sm_hsm_path_health_check.path_health_check](https://registry.terraform.io/providers/IBM-Cloud/ibm/latest/docs/resources/sm_hsm_path_health_check) | resource |
 | [ibm_sm_hsm_server_ca.server_ca](https://registry.terraform.io/providers/IBM-Cloud/ibm/latest/docs/resources/sm_hsm_server_ca) | resource |
+| [tls_locally_signed_cert.client_certificate](https://registry.terraform.io/providers/hashicorp/tls/latest/docs/resources/locally_signed_cert) | resource |
 
 ### Inputs
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| <a name="input_apply_destination"></a> [apply\_destination](#input\_apply\_destination) | Whether to apply the destination configuration to the Vault instance. Takes effect only when `client_certificate.signed_cert` is set. | `bool` | `true` | no |
-| <a name="input_client_certificate"></a> [client\_certificate](#input\_client\_certificate) | Client certificate of the HSM destination. On the first apply, leave `signed_cert` unset and get the CSR from the `client_certificate_csr` output. Sign it with your HSM CA, then set `signed_cert` to the signed PEM certificate and apply again to activate the certificate. | <pre>object({<br/>    name        = string<br/>    description = optional(string)<br/>    signed_cert = optional(string)<br/>  })</pre> | n/a | yes |
+| <a name="input_apply_destination"></a> [apply\_destination](#input\_apply\_destination) | Whether to apply the destination configuration to the Vault instance. Takes effect only when the client certificate is activated (`signing_ca` or `signed_cert` is set). | `bool` | `true` | no |
+| <a name="input_client_certificate"></a> [client\_certificate](#input\_client\_certificate) | Client certificate of the HSM destination. Set `signing_ca` to the PEM certificate of the CA trusted by the HSM, and `signing_ca_private_key` to its private key: the CSR is signed and the certificate is activated in the same apply. If the CA key can not be given to Terraform, set `signed_cert` to a certificate signed outside of Terraform instead (the CSR is in the `client_certificate_csr` output). | <pre>object({<br/>    name        = string<br/>    description = optional(string)<br/>    signing_ca = optional(object({<br/>      cert_pem              = string<br/>      validity_period_hours = optional(number, 8760)<br/>    }))<br/>    signed_cert = optional(string)<br/>  })</pre> | n/a | yes |
 | <a name="input_destination_description"></a> [destination\_description](#input\_destination\_description) | Optional description of the HSM destination. | `string` | `null` | no |
 | <a name="input_destination_name"></a> [destination\_name](#input\_destination\_name) | Name of the HSM destination. | `string` | n/a | yes |
 | <a name="input_existing_sm_instance_guid"></a> [existing\_sm\_instance\_guid](#input\_existing\_sm\_instance\_guid) | GUID of an existing Secrets Manager Vault Dedicated instance. | `string` | n/a | yes |
@@ -84,13 +89,14 @@ No modules.
 | <a name="input_ha_group"></a> [ha\_group](#input\_ha\_group) | HA group of the HSM destination. `group_label` and `group_serial` are immutable. | <pre>object({<br/>    name           = string<br/>    description    = optional(string)<br/>    group_label    = string<br/>    group_serial   = string<br/>    member_serials = list(string)<br/>  })</pre> | n/a | yes |
 | <a name="input_paths"></a> [paths](#input\_paths) | Map of HSM paths, keyed by path name. Each path needs the CRN of the private path gateway used to reach the HSM, and the PEM Server CA certificate of that HSM. The Server CA is activated and the path is built. | <pre>map(object({<br/>    crn         = string<br/>    description = optional(string)<br/>    server_ca = object({<br/>      name        = string<br/>      description = optional(string)<br/>      certificate = string<br/>    })<br/>  }))</pre> | n/a | yes |
 | <a name="input_run_path_health_check"></a> [run\_path\_health\_check](#input\_run\_path\_health\_check) | Whether to run a health check on every path after it is built. | `bool` | `false` | no |
+| <a name="input_signing_ca_private_key"></a> [signing\_ca\_private\_key](#input\_signing\_ca\_private\_key) | PEM private key of the CA in `client_certificate.signing_ca`. Required when `signing_ca` is set. It is stored in the Terraform state. | `string` | `null` | no |
 | <a name="input_vendor"></a> [vendor](#input\_vendor) | HSM vendor. Immutable after creation. | `string` | `"thales_luna"` | no |
 
 ### Outputs
 
 | Name | Description |
 | ---- | ----------- |
-| <a name="output_client_certificate_csr"></a> [client\_certificate\_csr](#output\_client\_certificate\_csr) | PEM CSR of the client certificate. Sign it with your HSM CA and pass the result as `client_certificate.signed_cert`. |
+| <a name="output_client_certificate_csr"></a> [client\_certificate\_csr](#output\_client\_certificate\_csr) | PEM CSR of the client certificate. Only needed when the certificate is signed outside of Terraform (`client_certificate.signed_cert`). |
 | <a name="output_client_certificate_id"></a> [client\_certificate\_id](#output\_client\_certificate\_id) | ID of the client certificate. |
 | <a name="output_destination_applied"></a> [destination\_applied](#output\_destination\_applied) | Whether the destination configuration was applied to the Vault instance. |
 | <a name="output_destination_id"></a> [destination\_id](#output\_destination\_id) | ID of the HSM destination. |

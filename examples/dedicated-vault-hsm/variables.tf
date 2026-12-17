@@ -53,8 +53,13 @@ variable "hsm_server_ca_certificate" {
   description = "PEM-encoded Server CA certificate of the HSM."
 }
 
-variable "hsm_client_signed_cert" {
+variable "hsm_client_ca_cert" {
   type        = string
-  description = "PEM client certificate signed by your HSM CA from the `hsm_client_certificate_csr` output. Leave `null` on the first apply."
-  default     = null
+  description = "PEM certificate of the CA trusted by the HSM, used to sign the client certificate."
+}
+
+variable "hsm_client_ca_private_key" {
+  type        = string
+  description = "PEM private key of the CA trusted by the HSM. It is stored in the Terraform state."
+  sensitive   = true
 }

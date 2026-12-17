@@ -10,8 +10,8 @@ module "resource_group" {
 # Vault Dedicated instance connected to an on-premises HSM
 #
 # The HSM must be reachable through a private path gateway (`hsm_path_crn`).
-# Apply once to get the client certificate CSR (`hsm_client_certificate_csr` output),
-# sign it with your HSM CA, set `hsm_client_signed_cert` and apply again.
+# The client certificate CSR is signed with the CA trusted by the HSM and activated
+# in the same apply.
 ##############################################################################
 
 module "secrets_manager" {
@@ -41,8 +41,11 @@ module "secrets_manager" {
       }
     }
     client_certificate = {
-      name        = "${var.prefix}-hsm-client-cert"
-      signed_cert = var.hsm_client_signed_cert
+      name = "${var.prefix}-hsm-client-cert"
+      signing_ca = {
+        cert_pem = var.hsm_client_ca_cert
+      }
     }
   }
+  hsm_client_signing_ca_private_key = var.hsm_client_ca_private_key
 }
