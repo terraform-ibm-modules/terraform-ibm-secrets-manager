@@ -327,7 +327,7 @@ variable "hsm_destination" {
     apply_destination     = optional(bool, true)
     run_path_health_check = optional(bool, false)
   })
-  description = "Configuration of an on-premises HSM destination for a Vault Dedicated instance. Only supported with the `dedicated` plan. Set `client_certificate.signing_ca` to the certificate of the CA trusted by the HSM, and its private key in `hsm_client_signing_ca_private_key`, to sign and activate the client certificate in the same apply, or set `client_certificate.signed_cert` to a certificate signed outside of Terraform (CSR in the `hsm_client_certificate_csr` output). [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform)."
+  description = "Configuration of an on-premises HSM destination for a Vault Dedicated instance. The HA group must first be created in the Thales Luna HSM with LunaCM, and `ha_group` must use the exact group label, group serial and member partition serials that LunaCM reports for it. Only supported with the `dedicated` plan. Set `client_certificate.signing_ca` to the certificate of the CA trusted by the HSM, and its private key in `hsm_client_signing_ca_private_key`, to sign and activate the client certificate in the same apply, or set `client_certificate.signed_cert` to a certificate signed outside of Terraform (CSR in the `hsm_client_certificate_csr` output). [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform)."
   default     = null
 
   validation {

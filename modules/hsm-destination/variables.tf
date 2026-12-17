@@ -41,7 +41,7 @@ variable "ha_group" {
     group_serial   = string
     member_serials = list(string)
   })
-  description = "HA group of the HSM destination. `group_label` and `group_serial` are immutable."
+  description = "HA group of the HSM destination. The HA group must first be created in the Thales Luna HSM with LunaCM on the HSM client workstation ([Learn more](https://thalesdocs.com/gphsm/luna/7/docs/network/Content/admin_partition/ha/setup.htm)). Use the exact `group_label`, `group_serial` and `member_serials` (member partition serials) that LunaCM reports for that group, for example with `hagroup listGroups`. `group_label` and `group_serial` can not be changed after creation: a wrong value means the HA group is destroyed and recreated."
 }
 
 variable "paths" {

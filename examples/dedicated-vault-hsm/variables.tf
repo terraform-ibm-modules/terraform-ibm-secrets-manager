@@ -30,17 +30,17 @@ variable "resource_tags" {
 
 variable "hsm_group_label" {
   type        = string
-  description = "HA group virtual token label of the HSM."
+  description = "Label of the HA group created with LunaCM on the HSM client workstation. Must match the HA group exactly."
 }
 
 variable "hsm_group_serial" {
   type        = string
-  description = "HA group serial number of the HSM."
+  description = "Serial of the HA group created with LunaCM, as reported by `hagroup listGroups`. Must match the HA group exactly."
 }
 
 variable "hsm_member_serials" {
   type        = list(string)
-  description = "Serial numbers of the HSM nodes in the HA group."
+  description = "Serials of the member partitions of the HA group, as reported by `hagroup listGroups` in LunaCM."
 }
 
 variable "hsm_path_crn" {

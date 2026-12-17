@@ -11,7 +11,11 @@
 
 An example that provisions a Vault Dedicated plan instance of Secrets Manager and connects it to an on-premises Thales Luna HSM. [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform).
 
-You need an HSM reachable through a private path gateway, its HA group label, serial numbers and Server CA certificate.
+Before you begin ([details](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform#hsm-before-you-begin)), you need:
+
+- An HA group configured in the Thales Luna HSM. Create it with LunaCM on the HSM client workstation ([Thales HA setup guide](https://thalesdocs.com/gphsm/luna/7/docs/network/Content/admin_partition/ha/setup.htm)), and use the group label, group serial and member partition serials that LunaCM reports for `hsm_group_label`, `hsm_group_serial` and `hsm_member_serials`. They must match the HA group exactly.
+- A private path gateway to reach the HSM (`hsm_path_crn`).
+- The Server CA certificate of the HSM (`hsm_server_ca_certificate`).
 
 You also need the certificate and private key of the CA that the HSM trusts for client certificates. The module signs the client certificate CSR with this CA and activates it, so everything is done in a single apply. The CA private key is stored in the Terraform state, so keep the state encrypted and access restricted.
 

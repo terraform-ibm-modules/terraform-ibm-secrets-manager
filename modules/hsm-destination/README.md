@@ -4,6 +4,16 @@ You can use this submodule to connect an existing Secrets Manager Vault Dedicate
 
 See [Configuring HSM destinations](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform).
 
+### Before you begin
+
+The following must exist before you use this module. See [Before you begin](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform#hsm-before-you-begin).
+
+- A Secrets Manager Vault Dedicated (`dedicated` plan) instance.
+- An HA group configured in the Thales Luna HSM. Use LunaCM on the HSM client workstation to create the HA group ([Thales HA setup guide](https://thalesdocs.com/gphsm/luna/7/docs/network/Content/admin_partition/ha/setup.htm)), then get the group label, group serial and member partition serials, for example with `hagroup listGroups`. Pass the same values in `ha_group`. `group_label` and `group_serial` can not be changed later, so a wrong value means the HA group is destroyed and recreated.
+- A private path gateway for each HSM, whose CRN is passed in `paths`.
+- The Server CA certificate of each HSM.
+- A CA trusted by the HSM to sign the client certificate.
+
 ### Client certificate signing
 
 The HSM only accepts a client certificate signed by a CA it trusts. Secrets Manager generates the key and the CSR, and the certificate must be signed and uploaded before the destination can be applied. Two ways are supported:
@@ -86,7 +96,7 @@ No modules.
 | <a name="input_destination_name"></a> [destination\_name](#input\_destination\_name) | Name of the HSM destination. | `string` | n/a | yes |
 | <a name="input_existing_sm_instance_guid"></a> [existing\_sm\_instance\_guid](#input\_existing\_sm\_instance\_guid) | GUID of an existing Secrets Manager Vault Dedicated instance. | `string` | n/a | yes |
 | <a name="input_existing_sm_instance_region"></a> [existing\_sm\_instance\_region](#input\_existing\_sm\_instance\_region) | Region of the existing Secrets Manager instance. | `string` | n/a | yes |
-| <a name="input_ha_group"></a> [ha\_group](#input\_ha\_group) | HA group of the HSM destination. `group_label` and `group_serial` are immutable. | <pre>object({<br/>    name           = string<br/>    description    = optional(string)<br/>    group_label    = string<br/>    group_serial   = string<br/>    member_serials = list(string)<br/>  })</pre> | n/a | yes |
+| <a name="input_ha_group"></a> [ha\_group](#input\_ha\_group) | HA group of the HSM destination. The HA group must first be created in the Thales Luna HSM with LunaCM on the HSM client workstation ([Learn more](https://thalesdocs.com/gphsm/luna/7/docs/network/Content/admin_partition/ha/setup.htm)). Use the exact `group_label`, `group_serial` and `member_serials` (member partition serials) that LunaCM reports for that group, for example with `hagroup listGroups`. `group_label` and `group_serial` can not be changed after creation: a wrong value means the HA group is destroyed and recreated. | <pre>object({<br/>    name           = string<br/>    description    = optional(string)<br/>    group_label    = string<br/>    group_serial   = string<br/>    member_serials = list(string)<br/>  })</pre> | n/a | yes |
 | <a name="input_paths"></a> [paths](#input\_paths) | Map of HSM paths, keyed by path name. Each path needs the CRN of the private path gateway used to reach the HSM, and the PEM Server CA certificate of that HSM. The Server CA is activated and the path is built. | <pre>map(object({<br/>    crn         = string<br/>    description = optional(string)<br/>    server_ca = object({<br/>      name        = string<br/>      description = optional(string)<br/>      certificate = string<br/>    })<br/>  }))</pre> | n/a | yes |
 | <a name="input_run_path_health_check"></a> [run\_path\_health\_check](#input\_run\_path\_health\_check) | Whether to run a health check on every path after it is built. | `bool` | `false` | no |
 | <a name="input_signing_ca_private_key"></a> [signing\_ca\_private\_key](#input\_signing\_ca\_private\_key) | PEM private key of the CA in `client_certificate.signing_ca`. Required when `signing_ca` is set. It is stored in the Terraform state. | `string` | `null` | no |
