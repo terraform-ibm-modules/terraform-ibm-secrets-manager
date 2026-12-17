@@ -256,6 +256,25 @@ module "secrets" {
 }
 
 ##############################################################################
+# HSM destination (Vault Dedicated only)
+##############################################################################
+
+module "hsm_destination" {
+  count                       = var.hsm_destination != null ? 1 : 0
+  source                      = "./modules/hsm-destination"
+  existing_sm_instance_guid   = local.secrets_manager_guid
+  existing_sm_instance_region = local.secrets_manager_region
+  destination_name            = var.hsm_destination.destination_name
+  destination_description     = var.hsm_destination.destination_description
+  vendor                      = var.hsm_destination.vendor
+  ha_group                    = var.hsm_destination.ha_group
+  paths                       = var.hsm_destination.paths
+  client_certificate          = var.hsm_destination.client_certificate
+  apply_destination           = var.hsm_destination.apply_destination
+  run_path_health_check       = var.hsm_destination.run_path_health_check
+}
+
+##############################################################################
 # Check Blocks
 ##############################################################################
 

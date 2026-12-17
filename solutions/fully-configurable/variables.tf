@@ -289,3 +289,45 @@ variable "secrets_manager_cbr_rules" {
   default     = []
   # Validation happens in the rule module
 }
+
+########################################################################################################################
+# HSM destination (Vault Dedicated only)
+########################################################################################################################
+
+variable "hsm_destination" {
+  type = object({
+    destination_name        = string
+    destination_description = optional(string)
+    vendor                  = optional(string, "thales_luna")
+    ha_group = object({
+      name           = string
+      description    = optional(string)
+      group_label    = string
+      group_serial   = string
+      member_serials = list(string)
+    })
+    paths = map(object({
+      crn         = string
+      description = optional(string)
+      server_ca = object({
+        name        = string
+        description = optional(string)
+        certificate = string
+      })
+    }))
+    client_certificate = object({
+      name        = string
+      description = optional(string)
+      signed_cert = optional(string)
+    })
+    apply_destination     = optional(bool, true)
+    run_path_health_check = optional(bool, false)
+  })
+  description = "Configuration of an on-premises HSM destination for a Vault Dedicated instance. Only supported with the `dedicated` plan. Leave `client_certificate.signed_cert` unset on the first apply, sign the CSR from the `hsm_client_certificate_csr` output, then set it and apply again. [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform)."
+  default     = null
+
+  validation {
+    condition     = var.hsm_destination == null || var.existing_secrets_manager_crn != null || var.service_plan == "dedicated"
+    error_message = "The `hsm_destination` input is only supported with the `dedicated` plan."
+  }
+}

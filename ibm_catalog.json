@@ -337,6 +337,19 @@
               }
             },
             {
+              "key": "hsm_destination",
+              "custom_config": {
+                "type": "code_editor",
+                "grouping": "deployment",
+                "original_grouping": "deployment",
+                "config_constraints": {
+                  "supportedLanguages": [
+                    "hcl"
+                  ]
+                }
+              }
+            },
+            {
               "key": "existing_secrets_manager_crn",
               "display_name": "existing_secrets_manager_instance",
               "value_constraints": [

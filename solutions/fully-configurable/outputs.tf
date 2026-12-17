@@ -47,3 +47,13 @@ output "next_step_primary_url" {
   value       = "https://cloud.ibm.com/services/secrets-manager/${local.secrets_manager_crn}"
   description = "primary url"
 }
+
+output "hsm_destination_id" {
+  value       = module.secrets_manager.hsm_destination_id
+  description = "ID of the HSM destination. `null` if `hsm_destination` is not set."
+}
+
+output "hsm_client_certificate_csr" {
+  value       = module.secrets_manager.hsm_client_certificate_csr
+  description = "CSR of the HSM client certificate. Sign it with your HSM CA and pass it in `hsm_destination.client_certificate.signed_cert`."
+}

@@ -196,6 +196,7 @@ module "secrets_manager" {
   endpoint_type                    = var.secrets_manager_endpoint_type
   allowed_network                  = var.allowed_network
   secrets                          = local.secret_groups_with_prefix
+  hsm_destination                  = var.hsm_destination
 }
 
 data "ibm_resource_instance" "existing_sm" {

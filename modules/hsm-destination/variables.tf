@@ -1,0 +1,83 @@
+##############################################################################
+# Input Variables
+##############################################################################
+
+variable "existing_sm_instance_guid" {
+  type        = string
+  description = "GUID of an existing Secrets Manager Vault Dedicated instance."
+}
+
+variable "existing_sm_instance_region" {
+  type        = string
+  description = "Region of the existing Secrets Manager instance."
+}
+
+variable "destination_name" {
+  type        = string
+  description = "Name of the HSM destination."
+}
+
+variable "destination_description" {
+  type        = string
+  description = "Optional description of the HSM destination."
+  default     = null
+}
+
+variable "vendor" {
+  type        = string
+  description = "HSM vendor. Immutable after creation."
+  default     = "thales_luna"
+  validation {
+    condition     = contains(["thales_luna"], var.vendor)
+    error_message = "The only supported value for `vendor` is `thales_luna`."
+  }
+}
+
+variable "ha_group" {
+  type = object({
+    name           = string
+    description    = optional(string)
+    group_label    = string
+    group_serial   = string
+    member_serials = list(string)
+  })
+  description = "HA group of the HSM destination. `group_label` and `group_serial` are immutable."
+}
+
+variable "paths" {
+  type = map(object({
+    crn         = string
+    description = optional(string)
+    server_ca = object({
+      name        = string
+      description = optional(string)
+      certificate = string
+    })
+  }))
+  description = "Map of HSM paths, keyed by path name. Each path needs the CRN of the private path gateway used to reach the HSM, and the PEM Server CA certificate of that HSM. The Server CA is activated and the path is built."
+  validation {
+    condition     = length(var.paths) > 0
+    error_message = "At least one path must be provided."
+  }
+}
+
+variable "client_certificate" {
+  type = object({
+    name        = string
+    description = optional(string)
+    signed_cert = optional(string)
+  })
+  description = "Client certificate of the HSM destination. On the first apply, leave `signed_cert` unset and get the CSR from the `client_certificate_csr` output. Sign it with your HSM CA, then set `signed_cert` to the signed PEM certificate and apply again to activate the certificate."
+}
+
+variable "apply_destination" {
+  type        = bool
+  description = "Whether to apply the destination configuration to the Vault instance. Takes effect only when `client_certificate.signed_cert` is set."
+  default     = true
+}
+
+variable "run_path_health_check" {
+  type        = bool
+  description = "Whether to run a health check on every path after it is built."
+  default     = false
+}
