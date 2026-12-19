@@ -7,8 +7,8 @@ github.com/IBM-Cloud/power-go-client v1.18.0/go.mod h1:TaYngp8j0X7oBMetQbyigABQx
 github.com/IBM/cloud-databases-go-sdk v0.8.3 h1:HFwPKmEoFkapALeUmBtFEE0Xvz41vqVEcaneX+YHMkQ=
 github.com/IBM/cloud-databases-go-sdk v0.8.3/go.mod h1:exrHZg9ubo5/yjYfozrWMyrlzT8fmEgyGOu49G87m2Y=
 github.com/IBM/go-sdk-core/v5 v5.9.2/go.mod h1:YlOwV9LeuclmT/qi/LAK2AsobbAP42veV0j68/rlZsE=
-github.com/IBM/go-sdk-core/v5 v5.25.4 h1:Xmlv8hvj6PdJQpPcACHoDOqPGWa3jf6UUWCFAMiE1F4=
-github.com/IBM/go-sdk-core/v5 v5.25.4/go.mod h1:83BKM+mYr4eUlkiCJWf36wjF7PSdOOAxeIjTfoSCnTg=
+github.com/IBM/go-sdk-core/v5 v5.25.5 h1:4D/TokEQnQfkB6uqocSnNsFQDVU/KfolWSKI1FnDLOQ=
+github.com/IBM/go-sdk-core/v5 v5.25.5/go.mod h1:83BKM+mYr4eUlkiCJWf36wjF7PSdOOAxeIjTfoSCnTg=
 github.com/IBM/networking-go-sdk v0.56.4 h1:ceSZuJ6izf9qpBAeh8Ek2bOzW+5VPTH1DzIWfnBwkgU=
 github.com/IBM/networking-go-sdk v0.56.4/go.mod h1:QKQdqjnCtLHuKJIDHAAsEc0ccBMEInrORyu7AOh2iy0=
 github.com/IBM/platform-services-go-sdk v0.103.6 h1:ogWdCTrPwzONcOys3xKdEpUE2g4eSrdNsQXk9lPAGJ4=
