@@ -256,6 +256,17 @@ module "secrets" {
 }
 
 ##############################################################################
+# On-premises HSM (Vault Dedicated)
+##############################################################################
+
+module "hsm" {
+  count                    = var.enable_hsm ? 1 : 0
+  source                   = "./modules/hsm"
+  existing_sm_instance_crn = var.existing_sm_instance_crn != null ? var.existing_sm_instance_crn : ibm_resource_instance.secrets_manager_instance[0].crn
+  hsm_config               = var.hsm_config
+}
+
+##############################################################################
 # Check Blocks
 ##############################################################################
 
