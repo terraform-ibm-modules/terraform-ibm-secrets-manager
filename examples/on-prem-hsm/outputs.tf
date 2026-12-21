@@ -15,10 +15,11 @@ output "hsm_path_ids" {
 
 output "hsm_client_certificate_csr" {
   value       = module.secrets_manager.hsm_client_certificate_csr
+  sensitive   = true
   description = "The CSR generated for the HSM client certificate. Sign it with the HSM partition CA."
 }
 
 output "hsm_destination_health" {
   value       = module.secrets_manager.hsm_destination_health
-  description = "Health state of the HSM destination."
+  description = "Health details of the HSM destination: the overall health state and the health state of each client certificate, HA group, path and server CA."
 }

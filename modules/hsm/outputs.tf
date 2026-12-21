@@ -25,9 +25,10 @@ output "client_certificate_id" {
 output "client_certificate_csr" {
   description = "The CSR generated for the HSM client certificate. Sign it with the HSM partition CA, then provide the result in `hsm_config.client_certificate.signed_cert`."
   value       = ibm_sm_hsm_client_certificate.client_certificate.csr
+  sensitive   = true
 }
 
 output "destination_health" {
-  description = "Health state of the HSM destination. `not_configured` until the signed client certificate and at least one HA group are provided and the destination is applied."
-  value       = data.ibm_sm_hsm_destination_health.destination_health #.health_state
+  description = "Health details of the HSM destination: the overall `health_state` and the `health_state` of each client certificate, HA group, path and server CA. The state is `not_configured` until the signed client certificate and at least one HA group are provided and the destination is applied."
+  value       = data.ibm_sm_hsm_destination_health.destination_health
 }

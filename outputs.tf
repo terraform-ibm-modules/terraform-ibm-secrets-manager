@@ -55,11 +55,12 @@ output "hsm_path_ids" {
 
 output "hsm_client_certificate_csr" {
   value       = one(module.hsm[*].client_certificate_csr)
+  sensitive   = true
   description = "The CSR generated for the HSM client certificate. Sign it with the HSM partition CA and provide the result in `hsm_config.client_certificate.signed_cert`. `null` if `enable_hsm` is `false`."
 }
 
 output "hsm_destination_health" {
   value       = one(module.hsm[*].destination_health)
-  description = "Health state of the HSM destination. `null` if `enable_hsm` is `false`."
+  description = "Health details of the HSM destination: the overall `health_state` and the `health_state` of each client certificate, HA group, path and server CA. `null` if `enable_hsm` is `false`."
 }
 ##############################################################################

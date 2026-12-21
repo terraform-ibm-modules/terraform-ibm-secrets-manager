@@ -42,6 +42,11 @@ resource "ibm_sm_hsm_destination" "destination" {
       condition     = data.ibm_resource_instance.sm_instance.plan == "dedicated"
       error_message = "On-premises HSM is only supported with Vault Dedicated, but the Secrets Manager instance `${var.existing_sm_instance_crn}` uses the `${data.ibm_resource_instance.sm_instance.plan}` plan. Use an instance that was provisioned with the `dedicated` plan."
     }
+
+    postcondition {
+      condition     = self.provisioning_state == "completed"
+      error_message = "The HSM destination `${self.name}` is in the `${self.provisioning_state}` state, but `completed` is expected."
+    }
   }
 }
 
@@ -66,6 +71,15 @@ resource "ibm_sm_hsm_path" "path" {
   crn            = each.value.private_path_service_gateway_crn
 
   depends_on = [ibm_is_private_path_service_gateway_account_policy.private_path_account_policy]
+
+  # The path is created in `pending_server_ca`, then moves on (`pending_account_policy`, `provisioning`, `pending_approval`, `completed`) as
+  # its server CA and build progress. Only the failed states are checked, because the others are valid at some point in the lifecycle.
+  lifecycle {
+    postcondition {
+      condition     = !contains(["vpe_provisioning_failed", "crn_already_in_use", "approval_declined", "deletion_failed"], self.provisioning_state)
+      error_message = "The HSM path `${self.name}` is in the failed `${self.provisioning_state}` state. `vpe_provisioning_failed`: check the Private Path service gateway. `crn_already_in_use`: the gateway CRN is used by another Secrets Manager instance in the region. `approval_declined`: the Private Path connection was declined. `deletion_failed`: retry the delete."
+    }
+  }
 }
 
 resource "ibm_sm_hsm_server_ca" "server_ca" {
@@ -76,7 +90,7 @@ resource "ibm_sm_hsm_server_ca" "server_ca" {
   destination_id = ibm_sm_hsm_destination.destination.destination_id
   path_id        = ibm_sm_hsm_path.path[each.key].path_id
   name           = "${each.value.name}-server-ca"
-  certificate    = each.value.server_ca_certificate
+  certificate    = sensitive(each.value.server_ca_certificate)
   status         = "active"
 }
 
@@ -93,11 +107,13 @@ resource "ibm_sm_hsm_path_build" "path_build" {
 }
 
 # Path builds are asynchronous (the resource returns once the build is requested), but the destination apply fails with
-# `secrets-manager.20187E` unless at least one path has completed. The wait only runs when the destination apply is created.
+# `secrets-manager.20187E` unless at least one path has completed. The wait starts as soon as the path builds are requested, so it is
+# already over by the time the destination is applied in a later run. It runs again only when a path build is created or replaced.
 resource "time_sleep" "wait_for_path_build" {
-  count = local.apply_destination ? 1 : 0
+  count = length(var.hsm_config.paths) > 0 ? 1 : 0
 
   create_duration = var.hsm_config.path_build_wait_duration
+  triggers        = { path_builds = join(",", sort([for build in ibm_sm_hsm_path_build.path_build : build.id])) }
 
   depends_on = [ibm_sm_hsm_path_build.path_build]
 }
@@ -108,6 +124,26 @@ resource "ibm_sm_hsm_client_certificate" "client_certificate" {
   region         = local.sm_region
   destination_id = ibm_sm_hsm_destination.destination.destination_id
   name           = var.hsm_config.client_certificate.name
+
+  # The certificate is created in `csr_generated`, and is `inactive` once the signed certificate is uploaded and `active` once activated.
+  lifecycle {
+    postcondition {
+      condition     = self.csr != null && self.csr != ""
+      error_message = "No CSR was returned for the HSM client certificate `${self.name}`."
+    }
+
+    # The CSR common name is the Secrets Manager instance ID. A signed certificate that was issued from the CSR of another instance, or of a
+    # previous client certificate, is rejected by the service.
+    postcondition {
+      condition     = self.csr_cn == local.sm_guid
+      error_message = "The CSR common name `${self.csr_cn}` of the HSM client certificate `${self.name}` does not match the Secrets Manager instance ID `${local.sm_guid}`."
+    }
+
+    postcondition {
+      condition     = contains(["csr_generated", "inactive", "active"], self.provisioning_state)
+      error_message = "The HSM client certificate `${self.name}` is in the unexpected `${self.provisioning_state}` state. Expected `csr_generated`, `inactive` or `active`."
+    }
+  }
 }
 
 # Uploads the signed certificate to the existing client certificate and activates it. The client certificate resource is preserved
@@ -119,7 +155,14 @@ resource "ibm_sm_hsm_client_certificate_activation" "client_certificate_activati
   region         = local.sm_region
   destination_id = ibm_sm_hsm_destination.destination.destination_id
   cert_id        = ibm_sm_hsm_client_certificate.client_certificate.cert_id
-  signed_cert    = var.hsm_config.client_certificate.signed_cert
+  signed_cert    = sensitive(var.hsm_config.client_certificate.signed_cert)
+
+  lifecycle {
+    postcondition {
+      condition     = self.provisioning_state == "active"
+      error_message = "The HSM client certificate is in the `${self.provisioning_state}` state, but `active` is expected after the signed certificate is uploaded. Only one client certificate can be active per destination."
+    }
+  }
 }
 
 resource "ibm_sm_hsm_ha_group" "ha_group" {

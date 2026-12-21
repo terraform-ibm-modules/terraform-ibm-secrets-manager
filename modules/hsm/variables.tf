@@ -31,7 +31,7 @@ variable "hsm_config" {
       signed_cert = optional(string)
     })
 
-    path_build_wait_duration = optional(string, "120s")
+    path_build_wait_duration = optional(string, "300s")
 
     ha_groups = optional(map(object({
       name           = string
@@ -49,7 +49,7 @@ variable "hsm_config" {
 
   validation {
     condition     = can(regex("^[0-9]+(s|m|h)$", var.hsm_config.path_build_wait_duration))
-    error_message = "The `path_build_wait_duration` value must be a number followed by `s`, `m` or `h`, for example `120s`."
+    error_message = "The `path_build_wait_duration` value must be a number followed by `s`, `m` or `h`, for example `300s`."
   }
 
   validation {
