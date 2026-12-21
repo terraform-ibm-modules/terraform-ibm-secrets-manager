@@ -27,17 +27,14 @@ variable "private_path_service_gateway_policy" {
   default     = "permit"
 }
 
-variable "private_path_service_gateways" {
-  type = map(object({
-    id  = string
-    crn = string
-  }))
-  description = "The existing Private Path service gateways that expose the HSM appliances, keyed by a short name. The `id` is used to set the account policy, and the `crn` is used to create the HSM path."
+variable "private_path_service_gateway_crns" {
+  type        = map(string)
+  description = "The CRNs of the existing Private Path service gateways that expose the HSM appliances, keyed by a short name. The gateway ID used for the account policy is taken from the CRN."
 }
 
 variable "server_ca_certificate_paths" {
   type        = map(string)
-  description = "The path to the PEM server CA certificate file of each HSM appliance, keyed by the same keys as `private_path_service_gateways`."
+  description = "The path to the PEM server CA certificate file of each HSM appliance, keyed by the same keys as `private_path_service_gateway_crns`."
 }
 
 variable "client_certificate_name" {
@@ -53,13 +50,13 @@ variable "signed_client_certificate" {
   sensitive   = true
 }
 
-variable "hsm_ha_group" {
-  type = object({
+variable "hsm_ha_groups" {
+  type = map(object({
     name           = string
     group_label    = string
     group_serial   = string
     member_serials = list(string)
-  })
-  description = "The HSM HA group to configure. Leave as `null` for the first apply."
-  default     = null
+  }))
+  description = "The HSM HA groups to configure, keyed by a short name. Leave as `{}` for the first apply. An HA group is required for the destination configuration to be applied."
+  default     = {}
 }

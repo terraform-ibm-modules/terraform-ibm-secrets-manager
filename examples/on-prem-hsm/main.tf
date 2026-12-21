@@ -7,10 +7,10 @@
 
 locals {
   paths = {
-    for key, gateway in var.private_path_service_gateways : key => {
+    for key, gateway_crn in var.private_path_service_gateway_crns : key => {
       name                             = "hsm-${key}"
       description                      = "HSM appliance ${key}"
-      private_path_service_gateway_crn = gateway.crn
+      private_path_service_gateway_crn = gateway_crn
       server_ca_certificate            = file(var.server_ca_certificate_paths[key])
     }
   }
@@ -28,14 +28,13 @@ module "secrets_manager" {
     destination_description             = "On-premises Thales Luna HSM"
     private_path_service_gateway_policy = var.private_path_service_gateway_policy
 
-    private_path_service_gateways = { for key, gateway in var.private_path_service_gateways : key => { id = gateway.id } }
-    paths                         = local.paths
+    paths = local.paths
 
     client_certificate = {
       name        = var.client_certificate_name
       signed_cert = var.signed_client_certificate
     }
 
-    ha_groups = var.hsm_ha_group == null ? {} : { primary = var.hsm_ha_group }
+    ha_groups = var.hsm_ha_groups
   }
 }
