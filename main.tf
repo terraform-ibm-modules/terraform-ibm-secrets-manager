@@ -12,7 +12,8 @@ locals {
 locals {
   # The `dedicated` plan is a Vault Enterprise cluster. It does not expose the Secrets Manager API (`/api/v2/...`) and has no
   # IAM credentials engine, so everything that depends on them is skipped. The cluster is configured with the HashiCorp Vault provider.
-  is_dedicated_plan = var.existing_sm_instance_crn == null && var.sm_service_plan == "dedicated"
+  # For an existing instance, the plan is read from the instance.
+  is_dedicated_plan = var.existing_sm_instance_crn == null ? var.sm_service_plan == "dedicated" : data.ibm_resource_instance.sm_instance[0].plan == "dedicated"
 
   parsed_existing_sm_instance_crn = var.existing_sm_instance_crn != null ? split(":", var.existing_sm_instance_crn) : []
   existing_sm_guid                = length(local.parsed_existing_sm_instance_crn) > 0 ? local.parsed_existing_sm_instance_crn[7] : null

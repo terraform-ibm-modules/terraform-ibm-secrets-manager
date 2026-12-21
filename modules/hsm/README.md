@@ -28,9 +28,6 @@ module "hsm" {
   existing_sm_instance_crn = "crn:v1:bluemix:public:secrets-manager:us-south:a/<account-id>:<instance-guid>::"
   hsm_config = {
     destination_name = "prod-hsm-destination"
-    private_path_service_gateways = {
-      node_1 = { id = "<private-path-service-gateway-id>" }
-    }
     paths = {
       node_1 = {
         name                             = "hsm-node-1"
@@ -63,6 +60,7 @@ The `ibm_sm_hsm_destination_apply` resource runs when it is created. To apply th
 | ---- | ------- |
 | <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0 |
 | <a name="requirement_ibm"></a> [ibm](#requirement\_ibm) | >= 2.12.0, < 3.0.0 |
+| <a name="requirement_time"></a> [time](#requirement\_time) | >= 0.9.1, < 1.0.0 |
 
 ### Modules
 
@@ -81,6 +79,7 @@ No modules.
 | [ibm_sm_hsm_path.path](https://registry.terraform.io/providers/IBM-Cloud/ibm/latest/docs/resources/sm_hsm_path) | resource |
 | [ibm_sm_hsm_path_build.path_build](https://registry.terraform.io/providers/IBM-Cloud/ibm/latest/docs/resources/sm_hsm_path_build) | resource |
 | [ibm_sm_hsm_server_ca.server_ca](https://registry.terraform.io/providers/IBM-Cloud/ibm/latest/docs/resources/sm_hsm_server_ca) | resource |
+| [time_sleep.wait_for_path_build](https://registry.terraform.io/providers/hashicorp/time/latest/docs/resources/sleep) | resource |
 | [ibm_resource_instance.sm_instance](https://registry.terraform.io/providers/IBM-Cloud/ibm/latest/docs/data-sources/resource_instance) | data source |
 | [ibm_sm_hsm_destination_health.destination_health](https://registry.terraform.io/providers/IBM-Cloud/ibm/latest/docs/data-sources/sm_hsm_destination_health) | data source |
 
@@ -89,7 +88,7 @@ No modules.
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_existing_sm_instance_crn"></a> [existing\_sm\_instance\_crn](#input\_existing\_sm\_instance\_crn) | The CRN of an existing Vault Dedicated Secrets Manager instance to attach the on-premises HSM destination to. | `string` | n/a | yes |
-| <a name="input_hsm_config"></a> [hsm\_config](#input\_hsm\_config) | The on-premises HSM configuration. See the root module `hsm_config` input for a description of each field. | <pre>object({<br/>    destination_name        = string<br/>    destination_description = optional(string)<br/><br/>    private_path_service_gateway_policy = optional(string, "permit")<br/><br/>    private_path_service_gateways = map(object({<br/>      id = string<br/>    }))<br/><br/>    paths = map(object({<br/>      name                             = string<br/>      description                      = optional(string)<br/>      private_path_service_gateway_crn = string<br/>      server_ca_certificate            = string<br/>    }))<br/><br/>    client_certificate = object({<br/>      name        = string<br/>      signed_cert = optional(string)<br/>    })<br/><br/>    ha_groups = optional(map(object({<br/>      name           = string<br/>      group_label    = string<br/>      group_serial   = string<br/>      member_serials = list(string)<br/>    })), {})<br/>  })</pre> | n/a | yes |
+| <a name="input_hsm_config"></a> [hsm\_config](#input\_hsm\_config) | The on-premises HSM configuration. See the root module `hsm_config` input for a description of each field. | <pre>object({<br/>    destination_name        = string<br/>    destination_description = optional(string)<br/><br/>    private_path_service_gateway_policy = optional(string, "permit")<br/><br/>    paths = map(object({<br/>      name                             = string<br/>      description                      = optional(string)<br/>      private_path_service_gateway_crn = string<br/>      server_ca_certificate            = string<br/>    }))<br/><br/>    client_certificate = object({<br/>      name        = string<br/>      signed_cert = optional(string)<br/>    })<br/><br/>    path_build_wait_duration = optional(string, "120s")<br/><br/>    ha_groups = optional(map(object({<br/>      name           = string<br/>      group_label    = string<br/>      group_serial   = string<br/>      member_serials = list(string)<br/>    })), {})<br/>  })</pre> | n/a | yes |
 
 ### Outputs
 

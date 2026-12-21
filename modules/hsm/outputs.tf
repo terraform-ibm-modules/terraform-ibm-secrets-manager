@@ -29,5 +29,5 @@ output "client_certificate_csr" {
 
 output "destination_health" {
   description = "Health state of the HSM destination. `not_configured` until the signed client certificate and at least one HA group are provided and the destination is applied."
-  value       = data.ibm_sm_hsm_destination_health.destination_health.health_state
+  value       = data.ibm_sm_hsm_destination_health.destination_health #.health_state
 }
