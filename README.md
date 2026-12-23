@@ -87,7 +87,7 @@ The `dedicated` plan does not expose the Secrets Manager API, so the module does
 
 ### On-premises HSM (Vault Dedicated)
 
-Setting `enable_hsm = true` and passing `hsm_config` connects a Vault Dedicated instance to on-premises Thales Luna HSMs. It works with a new `dedicated` plan instance, or with an existing Vault Dedicated instance that is passed by CRN in `existing_sm_instance_crn`. The resources are created by the [`hsm` submodule](./modules/hsm), which can also be used on its own. See the [on-prem-hsm example](./examples/on-prem-hsm) and the [IBM Cloud documentation](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform).
+Setting `enable_hsm = true` and passing the `hsm_*` inputs connects a Vault Dedicated instance to on-premises Thales Luna HSMs. It works with a new `dedicated` plan instance, or with an existing Vault Dedicated instance that is passed by CRN in `existing_sm_instance_crn`. The resources are created by the [`hsm` submodule](./modules/hsm), which can also be used on its own. See the [on-prem-hsm example](./examples/on-prem-hsm) and the [IBM Cloud documentation](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform).
 
 - Requires IBM provider version 2.12.0 or later.
 - Only supported with Vault Dedicated. A new instance must use `sm_service_plan = "dedicated"`. For an existing instance, the plan is read from the instance and the run fails at plan time if it is not `dedicated`.
@@ -101,25 +101,23 @@ module "secrets_manager" {
   secrets_manager_name     = "existing"
   existing_sm_instance_crn = "crn:v1:bluemix:public:secrets-manager:us-south:a/<account-id>:<instance-guid>::"
 
-  enable_hsm = true
-  hsm_config = {
-    destination_name              = "prod-hsm-destination"
-    paths = {
-      node_1 = {
-        name                             = "hsm-node-1"
-        private_path_service_gateway_crn = "<private-path-service-gateway-crn>"
-        server_ca_certificate            = file("server-ca-1.pem")
-      }
+  enable_hsm      = true
+  hsm_destination = { name = "prod-hsm-destination" }
+  hsm_paths = {
+    node_1 = {
+      name                             = "hsm-node-1"
+      private_path_service_gateway_crn = "<private-path-service-gateway-crn>"
     }
-    client_certificate = {
-      name = "sm-hsm-client-cert"
-      # After the first apply, set `signed_cert` to the signed CSR and add `ha_groups`, then apply again
-    }
+  }
+  hsm_server_ca_certificates  = { node_1 = [file("server-ca-1.pem")] }
+  hsm_client_certificate = {
+    name = "sm-hsm-client-cert"
+    # After the first apply, set `signed_cert` to the signed CSR and add `hsm_ha_groups`, then apply again
   }
 }
 ```
 
-Deployment takes two applies. The first apply creates the destination, Private Path account policies, paths, server CAs and the client certificate. Sign the CSR from the `hsm_client_certificate_csr` output with the HSM partition CA, register the client on the appliances, then set `hsm_config.client_certificate.signed_cert` and `hsm_config.ha_groups` and apply again to activate the certificate and apply the destination. Check that the `hsm_destination_health` output is `healthy`. If `private_path_service_gateway_policy` is `review`, the Private Path connections must be approved before the paths complete.
+Deployment takes two applies. The first apply creates the destination, Private Path account policies, paths, server CAs and the client certificate. Sign the CSR from the `hsm_client_certificate_csr` output with the HSM partition CA, register the client on the appliances, then set `hsm_client_certificate.signed_cert` and `hsm_ha_groups` and apply again to activate the certificate and apply the destination. Check the `hsm_path_health` output (at least one path must be `completed`) and that the `hsm_destination_health` output is `healthy`. If `hsm_private_path_service_gateway_policy` is `review`, the Private Path connections must be approved before the paths complete. The API allows 5 create, update, build and apply requests per instance per minute, so if an apply fails with HTTP 429, wait a minute and apply again.
 
 ## Required IAM access policies
 You need the following permissions to run this module.
@@ -177,11 +175,17 @@ You need the following permissions to run this module.
 | <a name="input_allowed_network"></a> [allowed\_network](#input\_allowed\_network) | The types of service endpoints to set on the Secrets Manager instance. Possible values are `private-only` or `public-and-private`. [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-endpoints#service-endpoints). | `string` | `"public-and-private"` | no |
 | <a name="input_cbr_rules"></a> [cbr\_rules](#input\_cbr\_rules) | The context-based restrictions rule to create. Only one rule is allowed. | <pre>list(object({<br/>    description = string<br/>    account_id  = string<br/>    rule_contexts = list(object({<br/>      attributes = optional(list(object({<br/>        name  = string<br/>        value = string<br/>    }))) }))<br/>    enforcement_mode = string<br/>    operations = optional(list(object({<br/>      api_types = list(object({<br/>        api_type_id = string<br/>      }))<br/>    })))<br/>  }))</pre> | `[]` | no |
 | <a name="input_enable_event_notification"></a> [enable\_event\_notification](#input\_enable\_event\_notification) | Set to true to enable lifecycle notifications for your Secrets Manager instance by connecting an Event Notifications service. When set to `true`, a value must be passed for `existing_en_instance_crn` and `existing_sm_instance_crn` must be set to `null`. | `bool` | `false` | no |
-| <a name="input_enable_hsm"></a> [enable\_hsm](#input\_enable\_hsm) | Set to `true` to connect the Secrets Manager instance to an on-premises Thales Luna HSM by creating an HSM destination, Private Path account policies, paths, server CAs, a client certificate and HA groups. Only supported with Vault Dedicated, so it requires either `sm_service_plan` set to `dedicated` or an `existing_sm_instance_crn` of a Vault Dedicated instance. A value must be passed for `hsm_config`. [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform). | `bool` | `false` | no |
+| <a name="input_enable_hsm"></a> [enable\_hsm](#input\_enable\_hsm) | Set to `true` to connect a Vault Dedicated instance to on-premises Thales Luna HSMs. Requires `hsm_destination`, `hsm_paths`, `hsm_server_ca_certificates` and `hsm_client_certificate`. [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform). | `bool` | `false` | no |
 | <a name="input_endpoint_type"></a> [endpoint\_type](#input\_endpoint\_type) | The type of endpoint (public or private) to connect to the Secrets Manager API. The Terraform provider uses this endpoint type to interact with the Secrets Manager API and configure Event Notifications. | `string` | `"public"` | no |
 | <a name="input_existing_en_instance_crn"></a> [existing\_en\_instance\_crn](#input\_existing\_en\_instance\_crn) | The CRN of the Event Notifications service to enable lifecycle notifications for your Secrets Manager instance. | `string` | `null` | no |
 | <a name="input_existing_sm_instance_crn"></a> [existing\_sm\_instance\_crn](#input\_existing\_sm\_instance\_crn) | An existing Secrets Manager instance CRN. If not provided, a new instance is created. | `string` | `null` | no |
-| <a name="input_hsm_config"></a> [hsm\_config](#input\_hsm\_config) | The on-premises HSM configuration. Required if `enable_hsm` is `true`. `destination_name` and `destination_description` are the name and description of the HSM destination. `private_path_service_gateway_policy` is the account policy (`permit` or `review`) that is set, for the account that is generated by the destination, on each Private Path service gateway referenced by `paths`. The gateway ID is taken from the end of the gateway CRN. Each entry in `paths` is one HSM appliance, reached through the Private Path service gateway CRN `private_path_service_gateway_crn`, with the PEM `server_ca_certificate` of the appliance. `client_certificate` is created first to generate a CSR (see the `hsm_client_certificate_csr` output); once the CSR is signed by the HSM partition CA, pass the PEM result in `signed_cert` and apply again to activate it. Each entry in `ha_groups` is an HSM HA group. `path_build_wait_duration` (default `300s`) is how long to wait after the path builds are requested, because the paths are built asynchronously. The destination configuration can only be applied once at least one path is `completed`, and the apply fails otherwise. The wait starts with the first apply, so it is normally over before the destination is applied. Use a longer value if the paths take longer. A path that needs approval (`review` policy) must be approved first. The destination configuration is applied once `signed_cert` and at least one HA group are provided. | <pre>object({<br/>    destination_name                    = string<br/>    destination_description             = optional(string)<br/>    private_path_service_gateway_policy = optional(string, "permit")<br/><br/>    paths = map(object({<br/>      name                             = string<br/>      description                      = optional(string)<br/>      private_path_service_gateway_crn = string<br/>      server_ca_certificate            = string<br/>    }))<br/><br/>    client_certificate = object({<br/>      name        = string<br/>      signed_cert = optional(string)<br/>    })<br/><br/>    path_build_wait_duration = optional(string, "300s")<br/><br/>    ha_groups = optional(map(object({<br/>      name           = string<br/>      group_label    = string<br/>      group_serial   = string<br/>      member_serials = list(string)<br/>    })), {})<br/>  })</pre> | `null` | no |
+| <a name="input_hsm_client_certificate"></a> [hsm\_client\_certificate](#input\_hsm\_client\_certificate) | Client certificate for the HSM. Leave `signed_cert` unset on the first apply, sign the CSR output with the partition CA, then set it and apply again. | <pre>object({<br/>    name        = string<br/>    signed_cert = optional(string)<br/>  })</pre> | `null` | no |
+| <a name="input_hsm_destination"></a> [hsm\_destination](#input\_hsm\_destination) | The HSM destination to create. `vendor` must be `thales_luna`. Quota: 1 destination per vendor per instance. | <pre>object({<br/>    name        = string<br/>    vendor      = optional(string, "thales_luna")<br/>    description = optional(string)<br/>  })</pre> | `null` | no |
+| <a name="input_hsm_ha_groups"></a> [hsm\_ha\_groups](#input\_hsm\_ha\_groups) | HA groups, keyed by a short name. The destination is applied once `signed_cert` and at least one group are set and a path is `completed`. | <pre>map(object({<br/>    name           = string<br/>    group_label    = string<br/>    group_serial   = string<br/>    member_serials = list(string)<br/>  }))</pre> | `{}` | no |
+| <a name="input_hsm_path_build_wait_duration"></a> [hsm\_path\_build\_wait\_duration](#input\_hsm\_path\_build\_wait\_duration) | How long to wait after the path builds are requested, as a number followed by `s`, `m` or `h`. The destination can only be applied once at least one path is `completed`. Use a longer value if the paths take longer. | `string` | `"300s"` | no |
+| <a name="input_hsm_paths"></a> [hsm\_paths](#input\_hsm\_paths) | HSM paths, keyed by a short name. Each path is one HSM appliance behind an existing Private Path service gateway in the provider region. | <pre>map(object({<br/>    name                             = string<br/>    description                      = optional(string)<br/>    private_path_service_gateway_crn = string<br/>  }))</pre> | `{}` | no |
+| <a name="input_hsm_private_path_service_gateway_policy"></a> [hsm\_private\_path\_service\_gateway\_policy](#input\_hsm\_private\_path\_service\_gateway\_policy) | The account policy, `permit` or `review`, that is set on each Private Path service gateway in `hsm_paths` for the account of the destination. With `review`, each connection must be approved before its path completes. | `string` | `"permit"` | no |
+| <a name="input_hsm_server_ca_certificates"></a> [hsm\_server\_ca\_certificates](#input\_hsm\_server\_ca\_certificates) | PEM server CA certificates for each path, keyed like `hsm_paths`. The first certificate in each list is activated, so changing the order changes the active CA. | `map(list(string))` | `{}` | no |
 | <a name="input_is_hpcs_key"></a> [is\_hpcs\_key](#input\_is\_hpcs\_key) | Set to `true` if the key provided through the `kms_key_crn` is a Hyper Protect Crypto Services key. | `bool` | `false` | no |
 | <a name="input_kms_encryption_enabled"></a> [kms\_encryption\_enabled](#input\_kms\_encryption\_enabled) | Set to `true` to control the encryption keys that are used to encrypt the data that you store in Secrets Manager. If set to `false`, the data that you store is encrypted at rest by using envelope encryption. For more details, go to  [About customer-managed keys](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-mng-data&interface=ui#about-encryption). | `bool` | `false` | no |
 | <a name="input_kms_key_crn"></a> [kms\_key\_crn](#input\_kms\_key\_crn) | The root key CRN of a Key Protect key that you want to use for encryption. Only used if `kms_encryption_enabled` is set to `true`. | `string` | `null` | no |
@@ -199,11 +203,12 @@ You need the following permissions to run this module.
 
 | Name | Description |
 | ---- | ----------- |
-| <a name="output_hsm_client_certificate_csr"></a> [hsm\_client\_certificate\_csr](#output\_hsm\_client\_certificate\_csr) | The CSR generated for the HSM client certificate. Sign it with the HSM partition CA and provide the result in `hsm_config.client_certificate.signed_cert`. `null` if `enable_hsm` is `false`. |
-| <a name="output_hsm_destination_account_id"></a> [hsm\_destination\_account\_id](#output\_hsm\_destination\_account\_id) | The account ID generated by the HSM destination, which is granted access to the Private Path service gateways. `null` if `enable_hsm` is `false`. |
-| <a name="output_hsm_destination_health"></a> [hsm\_destination\_health](#output\_hsm\_destination\_health) | Health details of the HSM destination: the overall `health_state` and the `health_state` of each client certificate, HA group, path and server CA. `null` if `enable_hsm` is `false`. |
-| <a name="output_hsm_destination_id"></a> [hsm\_destination\_id](#output\_hsm\_destination\_id) | The ID of the on-premises HSM destination. `null` if `enable_hsm` is `false`. |
-| <a name="output_hsm_path_ids"></a> [hsm\_path\_ids](#output\_hsm\_path\_ids) | Map of the HSM path IDs, keyed by the keys of `hsm_config.paths`. `null` if `enable_hsm` is `false`. |
+| <a name="output_hsm_client_certificate_csr"></a> [hsm\_client\_certificate\_csr](#output\_hsm\_client\_certificate\_csr) | The CSR generated for the HSM client certificate. Sign it with the HSM partition CA, then provide the result in `hsm_client_certificate.signed_cert`. |
+| <a name="output_hsm_destination_account_id"></a> [hsm\_destination\_account\_id](#output\_hsm\_destination\_account\_id) | The account ID generated by the HSM destination. This is the account that is granted access to the Private Path service gateways. |
+| <a name="output_hsm_destination_health"></a> [hsm\_destination\_health](#output\_hsm\_destination\_health) | Health details of the HSM destination: the overall `health_state` and the `health_state` of each client certificate, HA group, path and server CA. The state is `not_configured` until the signed client certificate and at least one HA group are provided and the destination is applied. |
+| <a name="output_hsm_destination_id"></a> [hsm\_destination\_id](#output\_hsm\_destination\_id) | The ID of the HSM destination. |
+| <a name="output_hsm_path_health"></a> [hsm\_path\_health](#output\_hsm\_path\_health) | State of each HSM path at the time of its health check, keyed like `hsm_paths`. Not updated by later applies. |
+| <a name="output_hsm_path_ids"></a> [hsm\_path\_ids](#output\_hsm\_path\_ids) | Map of the HSM path IDs, keyed by the keys of `hsm_paths`. |
 | <a name="output_secret_groups"></a> [secret\_groups](#output\_secret\_groups) | IDs of the secret groups. `null` for the `dedicated` plan. |
 | <a name="output_secrets"></a> [secrets](#output\_secrets) | List of Secrets Manager secret configuration data. `null` for the `dedicated` plan. |
 | <a name="output_secrets_manager_crn"></a> [secrets\_manager\_crn](#output\_secrets\_manager\_crn) | CRN of the Secrets Manager instance |

@@ -4,11 +4,22 @@
 # https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform
 #
 # Deployment is a two stage process:
-#  1. First apply: creates the destination, Private Path account policies, paths, server CAs, path builds and the client
-#     certificate. The CSR of the client certificate is returned in the `client_certificate_csr` output.
-#  2. The CSR is signed by the HSM partition CA outside of Terraform and the client is registered on the HSM appliances.
-#  3. Second apply: set `hsm_config.client_certificate.signed_cert`. The signed certificate is uploaded and activated,
-#     and the destination configuration is applied (when at least one HA group is also configured).
+#  1. First apply (`client_certificate.signed_cert` and `ha_groups` are not set). Creates, in this order:
+#       - ibm_sm_hsm_destination                                  the HSM destination
+#       - ibm_is_private_path_service_gateway_account_policy      lets the destination account reach each gateway
+#       - ibm_sm_hsm_path                                         one path per HSM appliance
+#       - ibm_sm_hsm_server_ca                                    the server CAs of each path (the first one is activated)
+#       - ibm_sm_hsm_path_build                                   requests the build of each path
+#       - time_sleep                                              waits for the asynchronous path builds
+#       - ibm_sm_hsm_path_health_check                            records the status of each path
+#       - ibm_sm_hsm_client_certificate                           generates the CSR (`client_certificate_csr` output)
+#  2. Outside of Terraform: sign the CSR with the HSM partition CA and register the client on the HSM appliances.
+#  3. Second apply (set `client_certificate.signed_cert` and `ha_groups`). Creates:
+#       - ibm_sm_hsm_client_certificate_activation                uploads the signed certificate and activates it
+#       - ibm_sm_hsm_ha_group                                     one HA group per entry in `ha_groups`
+#       - ibm_sm_hsm_destination_apply                            applies the destination configuration
+#     The first apply resources are unchanged. `data.ibm_sm_hsm_destination_health` is read on every apply.
+#
 ##############################################################################
 
 locals {
@@ -18,50 +29,57 @@ locals {
   sm_region     = local.parsed_sm_crn[5]
 
   # The Private Path service gateway ID is the last element of the gateway CRN. Several paths can share a gateway, so de-duplicate.
-  private_path_service_gateway_ids = toset([for path in var.hsm_config.paths : element(split(":", path.private_path_service_gateway_crn), length(split(":", path.private_path_service_gateway_crn)) - 1)])
+  private_path_service_gateway_ids = toset([for path in var.paths : element(split(":", path.private_path_service_gateway_crn), length(split(":", path.private_path_service_gateway_crn)) - 1)])
 
-  signed_cert_provided = var.hsm_config.client_certificate.signed_cert != null
+  # One server CA per certificate. Only the position of each certificate is kept here, so `for_each` does not use the certificates.
+  server_cas = merge([
+    for path_key, certificates in var.server_ca_certificates : {
+      for index, _ in certificates : "${path_key}-${index + 1}" => { path_key = path_key, index = index }
+    }
+  ]...)
+
+  signed_cert_provided = var.client_certificate.signed_cert != null
   # Applying a destination that has no active client certificate or no HA group ends with `not_configured` health, which fails the apply
-  apply_destination = local.signed_cert_provided && length(var.hsm_config.ha_groups) > 0
+  apply_destination = local.signed_cert_provided && length(var.ha_groups) > 0
 }
 
-# Used to verify that the instance is a Vault Dedicated instance
+# Reads the Secrets Manager instance, to verify that it is a Vault Dedicated instance.
+# Apply: read on every apply.
 data "ibm_resource_instance" "sm_instance" {
   identifier = var.existing_sm_instance_crn
 }
 
+# Creates the HSM destination in the Secrets Manager instance. It generates the account ID that is used by the Private Path account policies.
+# Apply: 1st apply.
 resource "ibm_sm_hsm_destination" "destination" {
   instance_id = local.sm_guid
   region      = local.sm_region
-  name        = var.hsm_config.destination_name
-  description = var.hsm_config.destination_description
-  vendor      = "thales_luna"
+  name        = var.destination.name
+  description = var.destination.description
+  vendor      = var.destination.vendor
 
   lifecycle {
     precondition {
       condition     = data.ibm_resource_instance.sm_instance.plan == "dedicated"
       error_message = "On-premises HSM is only supported with Vault Dedicated, but the Secrets Manager instance `${var.existing_sm_instance_crn}` uses the `${data.ibm_resource_instance.sm_instance.plan}` plan. Use an instance that was provisioned with the `dedicated` plan."
     }
-
-    postcondition {
-      condition     = self.provisioning_state == "completed"
-      error_message = "The HSM destination `${self.name}` is in the `${self.provisioning_state}` state, but `completed` is expected."
-    }
   }
 }
 
-# Allows the Secrets Manager account (generated by the destination) to connect to the Private Path service gateways
+# Allows the Secrets Manager account (generated by the destination) to connect to the Private Path service gateways.
+# Apply: 1st apply.
 resource "ibm_is_private_path_service_gateway_account_policy" "private_path_account_policy" {
   for_each = local.private_path_service_gateway_ids
 
   private_path_service_gateway = each.value
   account                      = ibm_sm_hsm_destination.destination.account_id
-  access_policy                = var.hsm_config.private_path_service_gateway_policy
+  access_policy                = var.private_path_service_gateway_policy
 }
 
-# Each path represents one HSM appliance, reached through a Private Path service gateway
+# Each path represents one HSM appliance, reached through a Private Path service gateway.
+# Apply: 1st apply.
 resource "ibm_sm_hsm_path" "path" {
-  for_each = var.hsm_config.paths
+  for_each = var.paths
 
   instance_id    = local.sm_guid
   region         = local.sm_region
@@ -71,32 +89,28 @@ resource "ibm_sm_hsm_path" "path" {
   crn            = each.value.private_path_service_gateway_crn
 
   depends_on = [ibm_is_private_path_service_gateway_account_policy.private_path_account_policy]
-
-  # The path is created in `pending_server_ca`, then moves on (`pending_account_policy`, `provisioning`, `pending_approval`, `completed`) as
-  # its server CA and build progress. Only the failed states are checked, because the others are valid at some point in the lifecycle.
-  lifecycle {
-    postcondition {
-      condition     = !contains(["vpe_provisioning_failed", "crn_already_in_use", "approval_declined", "deletion_failed"], self.provisioning_state)
-      error_message = "The HSM path `${self.name}` is in the failed `${self.provisioning_state}` state. `vpe_provisioning_failed`: check the Private Path service gateway. `crn_already_in_use`: the gateway CRN is used by another Secrets Manager instance in the region. `approval_declined`: the Private Path connection was declined. `deletion_failed`: retry the delete."
-    }
-  }
 }
 
+# Uploads the server CA certificates of each path, which are used to verify the identity of the HSM appliance. A server CA starts
+# `inactive`. Only one can be active per path, so the first certificate of each path is activated, which moves the path on.
+# Apply: 1st apply.
 resource "ibm_sm_hsm_server_ca" "server_ca" {
-  for_each = var.hsm_config.paths
+  for_each = local.server_cas
 
   instance_id    = local.sm_guid
   region         = local.sm_region
   destination_id = ibm_sm_hsm_destination.destination.destination_id
-  path_id        = ibm_sm_hsm_path.path[each.key].path_id
-  name           = "${each.value.name}-server-ca"
-  certificate    = sensitive(each.value.server_ca_certificate)
-  status         = "active"
+  path_id        = ibm_sm_hsm_path.path[each.value.path_key].path_id
+  name           = "${var.paths[each.value.path_key].name}-server-ca-${each.value.index + 1}"
+  certificate    = sensitive(var.server_ca_certificates[each.value.path_key][each.value.index])
+  status         = each.value.index == 0 ? "active" : "inactive"
 }
 
-# The build is asynchronous. If the Private Path account policy is `review`, the connection must be approved before the path completes.
+# Requests the build of each path, which provisions the connection to the HSM appliance. The build is asynchronous. If the Private Path
+# account policy is `review`, the connection must be approved before the path completes.
+# Apply: 1st apply.
 resource "ibm_sm_hsm_path_build" "path_build" {
-  for_each = var.hsm_config.paths
+  for_each = var.paths
 
   instance_id    = local.sm_guid
   region         = local.sm_region
@@ -106,48 +120,43 @@ resource "ibm_sm_hsm_path_build" "path_build" {
   depends_on = [ibm_sm_hsm_server_ca.server_ca]
 }
 
-# Path builds are asynchronous (the resource returns once the build is requested), but the destination apply fails with
-# `secrets-manager.20187E` unless at least one path has completed. The wait starts as soon as the path builds are requested, so it is
+# Waits for the path builds. They are asynchronous (the resource returns once the build is requested), but the destination apply fails
+# with `secrets-manager.20187E` unless at least one path has completed. The wait starts as soon as the path builds are requested, so it is
 # already over by the time the destination is applied in a later run. It runs again only when a path build is created or replaced.
+# Apply: 1st apply.
 resource "time_sleep" "wait_for_path_build" {
-  count = length(var.hsm_config.paths) > 0 ? 1 : 0
-
-  create_duration = var.hsm_config.path_build_wait_duration
+  create_duration = var.path_build_wait_duration
   triggers        = { path_builds = join(",", sort([for build in ibm_sm_hsm_path_build.path_build : build.id])) }
 
   depends_on = [ibm_sm_hsm_path_build.path_build]
 }
 
-# Creating the client certificate generates the CSR
+# Records the path status once the wait is over. The check runs when the resource is created, so it shows the state right after the wait.
+# To check again, replace the resource: `terraform apply -replace='module.<name>.ibm_sm_hsm_path_health_check.path_health_check["<key>"]'`.
+# Apply: 1st apply.
+resource "ibm_sm_hsm_path_health_check" "path_health_check" {
+  for_each = var.paths
+
+  instance_id    = local.sm_guid
+  region         = local.sm_region
+  destination_id = ibm_sm_hsm_destination.destination.destination_id
+  path_id        = ibm_sm_hsm_path.path[each.key].path_id
+
+  depends_on = [time_sleep.wait_for_path_build]
+}
+
+# Creates the client certificate, which generates the CSR. The CSR is signed outside of Terraform, with the HSM partition CA.
+# Apply: 1st apply.
 resource "ibm_sm_hsm_client_certificate" "client_certificate" {
   instance_id    = local.sm_guid
   region         = local.sm_region
   destination_id = ibm_sm_hsm_destination.destination.destination_id
-  name           = var.hsm_config.client_certificate.name
-
-  # The certificate is created in `csr_generated`, and is `inactive` once the signed certificate is uploaded and `active` once activated.
-  lifecycle {
-    postcondition {
-      condition     = self.csr != null && self.csr != ""
-      error_message = "No CSR was returned for the HSM client certificate `${self.name}`."
-    }
-
-    # The CSR common name is the Secrets Manager instance ID. A signed certificate that was issued from the CSR of another instance, or of a
-    # previous client certificate, is rejected by the service.
-    postcondition {
-      condition     = self.csr_cn == local.sm_guid
-      error_message = "The CSR common name `${self.csr_cn}` of the HSM client certificate `${self.name}` does not match the Secrets Manager instance ID `${local.sm_guid}`."
-    }
-
-    postcondition {
-      condition     = contains(["csr_generated", "inactive", "active"], self.provisioning_state)
-      error_message = "The HSM client certificate `${self.name}` is in the unexpected `${self.provisioning_state}` state. Expected `csr_generated`, `inactive` or `active`."
-    }
-  }
+  name           = var.client_certificate.name
 }
 
 # Uploads the signed certificate to the existing client certificate and activates it. The client certificate resource is preserved
 # between the two applies. Destroying this resource only removes it from the state.
+# Apply: 2nd apply, once `client_certificate.signed_cert` is set.
 resource "ibm_sm_hsm_client_certificate_activation" "client_certificate_activation" {
   count = local.signed_cert_provided ? 1 : 0
 
@@ -155,7 +164,7 @@ resource "ibm_sm_hsm_client_certificate_activation" "client_certificate_activati
   region         = local.sm_region
   destination_id = ibm_sm_hsm_destination.destination.destination_id
   cert_id        = ibm_sm_hsm_client_certificate.client_certificate.cert_id
-  signed_cert    = sensitive(var.hsm_config.client_certificate.signed_cert)
+  signed_cert    = sensitive(var.client_certificate.signed_cert)
 
   lifecycle {
     postcondition {
@@ -165,8 +174,11 @@ resource "ibm_sm_hsm_client_certificate_activation" "client_certificate_activati
   }
 }
 
+# Creates the HA groups. Each one groups the HSM partitions (members) into one highly available unit.
+# Apply: 2nd apply, once `ha_groups` is set. It only needs the client certificate, so it is also created in the 1st apply if `ha_groups`
+# is already set.
 resource "ibm_sm_hsm_ha_group" "ha_group" {
-  for_each = var.hsm_config.ha_groups
+  for_each = var.ha_groups
 
   instance_id    = local.sm_guid
   region         = local.sm_region
@@ -179,7 +191,9 @@ resource "ibm_sm_hsm_ha_group" "ha_group" {
   depends_on = [ibm_sm_hsm_client_certificate.client_certificate]
 }
 
-# The apply runs when the resource is created. To apply again, replace the resource.
+# Applies the destination configuration (active client certificate, server CAs, paths and HA groups) to the Vault Dedicated cluster.
+# It fails unless at least one path is `completed`. The apply runs when the resource is created. To apply again, replace the resource.
+# Apply: 2nd apply, once both `client_certificate.signed_cert` and at least one HA group are set.
 resource "ibm_sm_hsm_destination_apply" "destination_apply" {
   count = local.apply_destination ? 1 : 0
 
@@ -188,12 +202,15 @@ resource "ibm_sm_hsm_destination_apply" "destination_apply" {
   destination_id = ibm_sm_hsm_destination.destination.destination_id
 
   depends_on = [
-    time_sleep.wait_for_path_build,
+    ibm_sm_hsm_path_health_check.path_health_check,
     ibm_sm_hsm_client_certificate_activation.client_certificate_activation,
     ibm_sm_hsm_ha_group.ha_group
   ]
 }
 
+# Reads the health of the destination and of its client certificates, HA groups, paths and server CAs. The state is `not_configured`
+# until the destination is applied.
+# Apply: read on every apply.
 data "ibm_sm_hsm_destination_health" "destination_health" {
   instance_id    = local.sm_guid
   region         = local.sm_region

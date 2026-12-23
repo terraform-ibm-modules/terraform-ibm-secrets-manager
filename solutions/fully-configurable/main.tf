@@ -197,8 +197,14 @@ module "secrets_manager" {
   allowed_network                  = var.allowed_network
   secrets                          = local.secret_groups_with_prefix
   # on-premises HSM
-  enable_hsm = var.enable_hsm
-  hsm_config = var.hsm_config
+  enable_hsm                              = var.enable_hsm
+  hsm_destination                         = var.hsm_destination
+  hsm_private_path_service_gateway_policy = var.hsm_private_path_service_gateway_policy
+  hsm_paths                               = var.hsm_paths
+  hsm_server_ca_certificates              = var.hsm_server_ca_certificates
+  hsm_path_build_wait_duration            = var.hsm_path_build_wait_duration
+  hsm_client_certificate                  = var.hsm_client_certificate
+  hsm_ha_groups                           = var.hsm_ha_groups
 }
 
 data "ibm_resource_instance" "existing_sm" {

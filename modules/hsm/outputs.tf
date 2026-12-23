@@ -13,8 +13,16 @@ output "destination_account_id" {
 }
 
 output "path_ids" {
-  description = "Map of the HSM path IDs, keyed by the keys of `hsm_config.paths`."
+  description = "Map of the HSM path IDs, keyed by the keys of `paths`."
   value       = { for key, path in ibm_sm_hsm_path.path : key => path.path_id }
+}
+
+output "path_health" {
+  description = "State of each HSM path at the time of its health check, keyed like `paths`. Not updated by later applies."
+  value = { for key, check in ibm_sm_hsm_path_health_check.path_health_check : key => {
+    provisioning_state = check.provisioning_state
+    health_state       = check.health_state
+  } }
 }
 
 output "client_certificate_id" {
@@ -23,7 +31,7 @@ output "client_certificate_id" {
 }
 
 output "client_certificate_csr" {
-  description = "The CSR generated for the HSM client certificate. Sign it with the HSM partition CA, then provide the result in `hsm_config.client_certificate.signed_cert`."
+  description = "The CSR generated for the HSM client certificate. Sign it with the HSM partition CA, then provide the result in `client_certificate.signed_cert`."
   value       = ibm_sm_hsm_client_certificate.client_certificate.csr
   sensitive   = true
 }
