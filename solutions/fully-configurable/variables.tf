@@ -153,6 +153,119 @@ variable "secret_groups" {
 
 
 ########################################################################################################################
+# On-premises HSM
+########################################################################################################################
+
+variable "enable_hsm" {
+  type        = bool
+  description = "Set to `true` to connect a Vault Dedicated instance to on-premises Thales Luna HSMs. Requires `hsm_destination`, `hsm_paths`, `hsm_server_ca_certificates` and `hsm_client_certificate`. [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform)."
+  default     = false
+
+  validation {
+    condition     = !var.enable_hsm || var.existing_secrets_manager_crn != null || var.service_plan == "dedicated"
+    error_message = "On-premises HSM is only supported with Vault Dedicated. Set `service_plan` to `dedicated` or pass the CRN of an existing Vault Dedicated instance in `existing_secrets_manager_crn`."
+  }
+}
+
+variable "hsm_destination" {
+  type = object({
+    name        = string
+    vendor      = optional(string, "thales_luna")
+    description = optional(string)
+  })
+  description = "The HSM destination to create. `vendor` must be `thales_luna`. Quota: 1 destination per vendor per instance."
+  default     = null
+
+  validation {
+    condition     = !var.enable_hsm || var.hsm_destination != null
+    error_message = "A value must be passed for `hsm_destination` when `enable_hsm` is `true`."
+  }
+
+  validation {
+    condition     = var.hsm_destination == null ? true : var.hsm_destination.vendor == "thales_luna"
+    error_message = "The `vendor` value in `hsm_destination` must be `thales_luna`."
+  }
+}
+
+variable "hsm_private_path_service_gateway_policy" {
+  type        = string
+  description = "The account policy, `permit` or `review`, that is set on each Private Path service gateway in `hsm_paths` for the account of the destination. With `review`, each connection must be approved before its path completes."
+  default     = "permit"
+
+  validation {
+    condition     = contains(["permit", "review"], var.hsm_private_path_service_gateway_policy)
+    error_message = "The `hsm_private_path_service_gateway_policy` value must be `permit` or `review`."
+  }
+}
+
+variable "hsm_paths" {
+  type = map(object({
+    name                             = string
+    description                      = optional(string)
+    private_path_service_gateway_crn = string
+  }))
+  description = "HSM paths, keyed by a short name. Each path is one HSM appliance behind an existing Private Path service gateway in the provider region."
+  default     = {}
+
+  validation {
+    condition     = !var.enable_hsm || length(var.hsm_paths) >= 1
+    error_message = "At least one path must be set in `hsm_paths` when `enable_hsm` is `true`."
+  }
+}
+
+variable "hsm_server_ca_certificates" {
+  type        = map(list(string))
+  description = "PEM server CA certificates for each path, keyed like `hsm_paths`. The first certificate in each list is activated, so changing the order changes the active CA."
+  default     = {}
+
+  validation {
+    condition     = !var.enable_hsm || toset(keys(var.hsm_server_ca_certificates)) == toset(keys(var.hsm_paths))
+    error_message = "The keys of `hsm_server_ca_certificates` must be the same as the keys of `hsm_paths`."
+  }
+
+  validation {
+    condition     = alltrue([for certificates in var.hsm_server_ca_certificates : length(certificates) >= 1])
+    error_message = "Each path in `hsm_server_ca_certificates` must have at least one certificate."
+  }
+}
+
+variable "hsm_path_build_wait_duration" {
+  type        = string
+  description = "How long to wait after the path builds are requested, as a number followed by `s`, `m` or `h`. The destination can only be applied once at least one path is `completed`. Use a longer value if the paths take longer."
+  default     = "300s"
+
+  validation {
+    condition     = can(regex("^[0-9]+(s|m|h)$", var.hsm_path_build_wait_duration))
+    error_message = "The `hsm_path_build_wait_duration` value must be a number followed by `s`, `m` or `h`, for example `300s`."
+  }
+}
+
+variable "hsm_client_certificate" {
+  type = object({
+    name        = string
+    signed_cert = optional(string)
+  })
+  description = "Client certificate for the HSM. Leave `signed_cert` unset on the first apply, sign the CSR output with the partition CA, then set it and apply again."
+  default     = null
+
+  validation {
+    condition     = !var.enable_hsm || var.hsm_client_certificate != null
+    error_message = "A value must be passed for `hsm_client_certificate` when `enable_hsm` is `true`."
+  }
+}
+
+variable "hsm_ha_groups" {
+  type = map(object({
+    name           = string
+    group_label    = string
+    group_serial   = string
+    member_serials = list(string)
+  }))
+  description = "HA groups, keyed by a short name. The destination is applied once `signed_cert` and at least one group are set and a path is `completed`."
+  default     = {}
+}
+
+########################################################################################################################
 # Key Protect
 ########################################################################################################################
 

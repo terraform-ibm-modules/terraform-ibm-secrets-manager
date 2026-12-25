@@ -337,6 +337,90 @@
               }
             },
             {
+              "key": "enable_hsm"
+            },
+            {
+              "key": "hsm_destination",
+              "custom_config": {
+                "type": "code_editor",
+                "grouping": "deployment",
+                "original_grouping": "deployment",
+                "config_constraints": {
+                  "supportedLanguages": [
+                    "hcl"
+                  ]
+                }
+              }
+            },
+            {
+              "key": "hsm_private_path_service_gateway_policy",
+              "options": [
+                {
+                  "displayname": "permit",
+                  "value": "permit"
+                },
+                {
+                  "displayname": "review",
+                  "value": "review"
+                }
+              ]
+            },
+            {
+              "key": "hsm_paths",
+              "custom_config": {
+                "type": "code_editor",
+                "grouping": "deployment",
+                "original_grouping": "deployment",
+                "config_constraints": {
+                  "supportedLanguages": [
+                    "hcl"
+                  ]
+                }
+              }
+            },
+            {
+              "key": "hsm_server_ca_certificates",
+              "custom_config": {
+                "type": "code_editor",
+                "grouping": "deployment",
+                "original_grouping": "deployment",
+                "config_constraints": {
+                  "supportedLanguages": [
+                    "hcl"
+                  ]
+                }
+              }
+            },
+            {
+              "key": "hsm_path_build_wait_duration"
+            },
+            {
+              "key": "hsm_client_certificate",
+              "custom_config": {
+                "type": "code_editor",
+                "grouping": "deployment",
+                "original_grouping": "deployment",
+                "config_constraints": {
+                  "supportedLanguages": [
+                    "hcl"
+                  ]
+                }
+              }
+            },
+            {
+              "key": "hsm_ha_groups",
+              "custom_config": {
+                "type": "code_editor",
+                "grouping": "deployment",
+                "original_grouping": "deployment",
+                "config_constraints": {
+                  "supportedLanguages": [
+                    "hcl"
+                  ]
+                }
+              }
+            },
+            {
               "key": "existing_secrets_manager_crn",
               "display_name": "existing_secrets_manager_instance",
               "value_constraints": [
