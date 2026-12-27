@@ -12,7 +12,6 @@ locals {
 locals {
   # The `dedicated` plan is a Vault Enterprise cluster. It does not expose the Secrets Manager API (`/api/v2/...`) and has no
   # IAM credentials engine, so everything that depends on them is skipped. The cluster is configured with the HashiCorp Vault provider.
-  # For an existing instance, the plan is read from the instance.
   is_dedicated_plan = var.existing_sm_instance_crn == null ? var.sm_service_plan == "dedicated" : data.ibm_resource_instance.sm_instance[0].plan == "dedicated"
 
   parsed_existing_sm_instance_crn = var.existing_sm_instance_crn != null ? split(":", var.existing_sm_instance_crn) : []
@@ -261,17 +260,18 @@ module "secrets" {
 ##############################################################################
 
 module "hsm" {
-  count                               = var.enable_hsm ? 1 : 0
-  source                              = "./modules/hsm"
-  existing_sm_instance_crn            = var.existing_sm_instance_crn != null ? var.existing_sm_instance_crn : ibm_resource_instance.secrets_manager_instance[0].crn
-  destination                         = var.hsm_destination
-  private_path_service_gateway_policy = var.hsm_private_path_service_gateway_policy
-  paths                               = var.hsm_paths
-  server_ca_certificates              = var.hsm_server_ca_certificates
-  path_build_wait_duration            = var.hsm_path_build_wait_duration
-  client_certificate                  = var.hsm_client_certificate
-  ha_groups                           = var.hsm_ha_groups
+  count                      = var.enable_hsm ? 1 : 0
+  source                     = "./modules/hsm"
+  existing_sm_instance_crn   = var.existing_sm_instance_crn != null ? var.existing_sm_instance_crn : ibm_resource_instance.secrets_manager_instance[0].crn
+  destination                = var.hsm_destination
+  paths                      = var.hsm_paths
+  server_ca_certificates     = var.hsm_server_ca_certificates
+  path_poll_timeout_seconds  = var.hsm_path_poll_timeout_seconds
+  path_poll_interval_seconds = var.hsm_path_poll_interval_seconds
+  client_certificate         = var.hsm_client_certificate
+  ha_groups                  = var.hsm_ha_groups
 }
+
 
 ##############################################################################
 # Check Blocks

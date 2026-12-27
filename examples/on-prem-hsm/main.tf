@@ -11,12 +11,12 @@ module "secrets_manager" {
   secrets_manager_name     = "existing"
   existing_sm_instance_crn = var.existing_sm_instance_crn
 
-  enable_hsm                              = true
-  hsm_destination                         = var.hsm_destination
-  hsm_private_path_service_gateway_policy = var.hsm_private_path_service_gateway_policy
-  hsm_paths                               = var.hsm_paths
-  hsm_server_ca_certificates              = var.hsm_server_ca_certificates
-  hsm_path_build_wait_duration            = var.hsm_path_build_wait_duration
-  hsm_client_certificate                  = var.hsm_client_certificate
-  hsm_ha_groups                           = var.hsm_ha_groups
+  enable_hsm                     = true
+  hsm_destination                = var.hsm_destination
+  hsm_paths                      = var.hsm_paths
+  hsm_server_ca_certificates     = var.hsm_server_ca_certificates
+  hsm_path_poll_timeout_seconds  = var.hsm_path_poll_timeout_seconds
+  hsm_path_poll_interval_seconds = var.hsm_path_poll_interval_seconds
+  hsm_client_certificate         = var.hsm_client_certificate
+  hsm_ha_groups                  = var.hsm_ha_groups
 }

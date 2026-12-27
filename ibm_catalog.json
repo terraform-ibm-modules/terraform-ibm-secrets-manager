@@ -353,19 +353,6 @@
               }
             },
             {
-              "key": "hsm_private_path_service_gateway_policy",
-              "options": [
-                {
-                  "displayname": "permit",
-                  "value": "permit"
-                },
-                {
-                  "displayname": "review",
-                  "value": "review"
-                }
-              ]
-            },
-            {
               "key": "hsm_paths",
               "custom_config": {
                 "type": "code_editor",
@@ -392,7 +379,10 @@
               }
             },
             {
-              "key": "hsm_path_build_wait_duration"
+              "key": "hsm_path_poll_timeout_seconds"
+            },
+            {
+              "key": "hsm_path_poll_interval_seconds"
             },
             {
               "key": "hsm_client_certificate",

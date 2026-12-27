@@ -65,7 +65,7 @@ output "hsm_path_ids" {
 
 output "hsm_path_health" {
   value       = module.secrets_manager.hsm_path_health
-  description = "State of each HSM path at the time of its health check, keyed like `hsm_paths`. Not updated by later applies."
+  description = "Provisioning and health state of each HSM path, keyed like `hsm_paths`."
 }
 
 output "hsm_client_certificate_csr" {
