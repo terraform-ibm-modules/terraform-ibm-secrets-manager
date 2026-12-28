@@ -17,7 +17,7 @@
 set -u
 
 path_url="https://${REGION}.secrets-manager.cloud.ibm.com/v2/instances/${INSTANCE_ID}/hsm_destinations/${DESTINATION_ID}/paths/${PATH_ID}"
-auth="Bearer ${IAM_TOKEN#Bearer }"
+auth="Bearer ${IAM_TOKEN#Bearer }" # pragma: allowlist secret
 SECONDS=0
 attempt=0
 

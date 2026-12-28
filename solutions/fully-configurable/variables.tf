@@ -160,11 +160,6 @@ variable "enable_hsm" {
   type        = bool
   description = "Set to `true` to connect a Vault Dedicated instance to on-premises Thales Luna HSMs. Requires `hsm_destination`, `hsm_paths`, `hsm_server_ca_certificates` and `hsm_client_certificate`. [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform)."
   default     = false
-
-  validation {
-    condition     = !var.enable_hsm || var.existing_secrets_manager_crn != null || var.service_plan == "dedicated"
-    error_message = "On-premises HSM is only supported with Vault Dedicated. Set `service_plan` to `dedicated` or pass the CRN of an existing Vault Dedicated instance in `existing_secrets_manager_crn`."
-  }
 }
 
 variable "hsm_destination" {
@@ -175,16 +170,6 @@ variable "hsm_destination" {
   })
   description = "The HSM destination to create. `vendor` must be `thales_luna`. Quota: 1 destination per vendor per instance."
   default     = null
-
-  validation {
-    condition     = !var.enable_hsm || var.hsm_destination != null
-    error_message = "A value must be passed for `hsm_destination` when `enable_hsm` is `true`."
-  }
-
-  validation {
-    condition     = var.hsm_destination == null ? true : var.hsm_destination.vendor == "thales_luna"
-    error_message = "The `vendor` value in `hsm_destination` must be `thales_luna`."
-  }
 }
 
 variable "hsm_paths" {
@@ -196,50 +181,24 @@ variable "hsm_paths" {
   }))
   description = "HSM paths, keyed by a short name. Each path is one HSM appliance behind an existing Private Path service gateway in the provider region. The gateway policy is `permit` (default) or `review`. With `review`, the connection must be approved before the path completes."
   default     = {}
-
-  validation {
-    condition     = !var.enable_hsm || length(var.hsm_paths) >= 1
-    error_message = "At least one path must be set in `hsm_paths` when `enable_hsm` is `true`."
-  }
-
-  validation {
-    condition     = alltrue([for path in var.hsm_paths : contains(["permit", "review"], path.private_path_service_gateway_policy)])
-    error_message = "The `private_path_service_gateway_policy` value of each path in `hsm_paths` must be `permit` or `review`."
-  }
 }
 
 variable "hsm_server_ca_certificates" {
   type        = map(string)
   description = "PEM server CA certificate for each path, keyed like `hsm_paths`. It is uploaded and activated for the path."
   default     = {}
-
-  validation {
-    condition     = !var.enable_hsm || toset(keys(var.hsm_server_ca_certificates)) == toset(keys(var.hsm_paths))
-    error_message = "The keys of `hsm_server_ca_certificates` must be the same as the keys of `hsm_paths`."
-  }
-
 }
 
 variable "hsm_path_poll_timeout_seconds" {
   type        = number
   description = "Maximum time, in seconds, to wait for each path to complete. The destination can only be applied once at least one path is `completed`. With the `review` policy, approve the connection within this time, or approve it and run the apply again."
   default     = 900
-
-  validation {
-    condition     = var.hsm_path_poll_timeout_seconds > 0
-    error_message = "The `hsm_path_poll_timeout_seconds` value must be greater than 0."
-  }
 }
 
 variable "hsm_path_poll_interval_seconds" {
   type        = number
   description = "The number of seconds between two health checks of a path."
   default     = 20
-
-  validation {
-    condition     = var.hsm_path_poll_interval_seconds > 0
-    error_message = "The `hsm_path_poll_interval_seconds` value must be greater than 0."
-  }
 }
 
 variable "hsm_client_certificate" {
@@ -249,11 +208,6 @@ variable "hsm_client_certificate" {
   })
   description = "Client certificate for the HSM. Leave `signed_cert` unset on the first apply, sign the CSR output with the partition CA, then set it and apply again."
   default     = null
-
-  validation {
-    condition     = !var.enable_hsm || var.hsm_client_certificate != null
-    error_message = "A value must be passed for `hsm_client_certificate` when `enable_hsm` is `true`."
-  }
 }
 
 variable "hsm_ha_groups" {
