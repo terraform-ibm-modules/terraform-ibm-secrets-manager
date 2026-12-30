@@ -90,4 +90,19 @@ variable "ha_groups" {
   }))
   description = "HA groups of HSM partitions, keyed by a short name. `group_label` and `group_serial` cannot be changed later. [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform#creating-hsm-ha-groups)"
   default     = {}
+
+  validation {
+    condition     = length(var.ha_groups) <= 20
+    error_message = "A maximum of 20 HA groups can be set in `ha_groups`."
+  }
+
+  validation {
+    condition = alltrue([
+      for group in var.ha_groups :
+      length(group.member_serials) >= 1 && length(group.member_serials) <= 100 &&
+      length(distinct(group.member_serials)) == length(group.member_serials) &&
+      alltrue([for serial in concat([group.group_serial], group.member_serials) : can(regex("^[0-9]+$", serial))])
+    ])
+    error_message = "Each group in `ha_groups` needs a numeric `group_serial` and 1 to 100 unique, numeric `member_serials`."
+  }
 }

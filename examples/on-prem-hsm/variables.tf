@@ -4,12 +4,6 @@ variable "ibmcloud_api_key" {
   sensitive   = true
 }
 
-variable "region" {
-  type        = string
-  description = "Region of the existing Vault Dedicated instance. The `dedicated` plan is only available in `us-south`, `eu-de` and `eu-fr2`."
-  default     = "us-south"
-}
-
 variable "existing_sm_instance_crn" {
   type        = string
   description = "The CRN of an existing Vault Dedicated Secrets Manager instance."

@@ -67,7 +67,6 @@ No resources.
 | <a name="input_hsm_paths"></a> [hsm\_paths](#input\_hsm\_paths) | HSM paths, keyed by a short name. Each path is one HSM appliance behind an existing Private Path service gateway in the instance region. The gateway policy is `permit` (default) or `review`. | <pre>map(object({<br/>    name                                = string<br/>    description                         = optional(string)<br/>    private_path_service_gateway_crn    = string<br/>    private_path_service_gateway_policy = optional(string, "permit")<br/>  }))</pre> | n/a | yes |
 | <a name="input_hsm_server_ca_certificates"></a> [hsm\_server\_ca\_certificates](#input\_hsm\_server\_ca\_certificates) | The PEM server CA certificate of each path, keyed like `hsm_paths`. It is uploaded and activated for the path. | `map(string)` | n/a | yes |
 | <a name="input_ibmcloud_api_key"></a> [ibmcloud\_api\_key](#input\_ibmcloud\_api\_key) | The IBM Cloud API key this account authenticates to | `string` | n/a | yes |
-| <a name="input_region"></a> [region](#input\_region) | Region of the existing Vault Dedicated instance. The `dedicated` plan is only available in `us-south`, `eu-de` and `eu-fr2`. | `string` | `"us-south"` | no |
 
 ### Outputs
 
