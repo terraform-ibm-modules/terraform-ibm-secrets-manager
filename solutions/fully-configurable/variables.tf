@@ -153,6 +153,75 @@ variable "secret_groups" {
 
 
 ########################################################################################################################
+# On-premises HSM
+########################################################################################################################
+
+variable "enable_hsm" {
+  type        = bool
+  description = "Set to `true` to connect a Vault Dedicated instance to on-premises Thales Luna HSMs. Requires `hsm_destination`, `hsm_paths`, `hsm_server_ca_certificates` and `hsm_client_certificate`. [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform)."
+  default     = false
+}
+
+variable "hsm_destination" {
+  type = object({
+    name        = string
+    vendor      = optional(string, "thales_luna")
+    description = optional(string)
+  })
+  description = "The HSM destination to create. `vendor` must be `thales_luna`. Quota: 1 destination per vendor per instance."
+  default     = null
+}
+
+variable "hsm_paths" {
+  type = map(object({
+    name                                = string
+    description                         = optional(string)
+    private_path_service_gateway_crn    = string
+    private_path_service_gateway_policy = optional(string, "permit")
+  }))
+  description = "HSM paths, keyed by a short name. Each path is one HSM appliance behind an existing Private Path service gateway in the provider region. The gateway policy is `permit` (default) or `review`. With `review`, the connection must be approved before the path completes."
+  default     = {}
+}
+
+variable "hsm_server_ca_certificates" {
+  type        = map(string)
+  description = "PEM server CA certificate for each path, keyed like `hsm_paths`. It is uploaded and activated for the path."
+  default     = {}
+}
+
+variable "hsm_path_poll_timeout_seconds" {
+  type        = number
+  description = "Maximum time, in seconds, to wait for each path to complete. The destination can only be applied once at least one path is `completed`. With the `review` policy, approve the connection within this time, or approve it and run the apply again."
+  default     = 900
+}
+
+variable "hsm_path_poll_interval_seconds" {
+  type        = number
+  description = "The number of seconds between two health checks of a path."
+  default     = 20
+}
+
+variable "hsm_client_certificate" {
+  type = object({
+    name        = string
+    signed_cert = optional(string)
+  })
+  description = "Client certificate for the HSM. Leave `signed_cert` unset on the first apply, sign the CSR output with the partition CA, then set it and apply again."
+  default     = null
+}
+
+variable "hsm_ha_groups" {
+  type = map(object({
+    name           = string
+    group_label    = string
+    group_serial   = string
+    member_serials = list(string)
+  }))
+  description = "HA groups, keyed by a short name. The destination is applied once `signed_cert` and at least one group are set and a path is `completed`."
+  default     = {}
+}
+
+########################################################################################################################
 # Key Protect
 ########################################################################################################################
 

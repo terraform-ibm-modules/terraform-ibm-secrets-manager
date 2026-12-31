@@ -240,3 +240,116 @@ variable "secrets" {
     error_message = "The `secrets` input is not supported with the `dedicated` plan, because Vault Dedicated does not expose the Secrets Manager API. Use the HashiCorp Vault provider to manage secrets in the instance."
   }
 }
+##############################################################
+# On-premises HSM
+##############################################################
+
+variable "enable_hsm" {
+  type        = bool
+  description = "Set to `true` to connect a Vault Dedicated instance to on-premises Thales Luna HSMs. Requires `hsm_destination`, `hsm_paths`, `hsm_server_ca_certificates`, `hsm_client_certificate` and `hsm_ha_groups`. [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform)"
+  default     = false
+
+  validation {
+    condition     = !var.enable_hsm || var.existing_sm_instance_crn != null || var.sm_service_plan == "dedicated"
+    error_message = "On-premises HSM is only supported with Vault Dedicated. Set `sm_service_plan` to `dedicated` or pass the CRN of an existing Vault Dedicated instance in `existing_sm_instance_crn`."
+  }
+}
+
+variable "hsm_destination" {
+  type = object({
+    name        = string
+    vendor      = optional(string, "thales_luna")
+    description = optional(string)
+  })
+  description = "The HSM destination to create. Only the `thales_luna` vendor is supported. [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform#creating-hsm-destination)"
+  default     = null
+
+  validation {
+    condition     = !var.enable_hsm || var.hsm_destination != null
+    error_message = "A value must be passed for `hsm_destination` when `enable_hsm` is `true`."
+  }
+
+  validation {
+    condition     = var.hsm_destination == null ? true : var.hsm_destination.vendor == "thales_luna"
+    error_message = "The `vendor` value in `hsm_destination` must be `thales_luna`."
+  }
+}
+
+variable "hsm_paths" {
+  type = map(object({
+    name                                = string
+    description                         = optional(string)
+    private_path_service_gateway_crn    = string
+    private_path_service_gateway_policy = optional(string, "permit")
+  }))
+  description = "HSM paths, keyed by a short name. Each path is one HSM appliance behind an existing Private Path service gateway in the instance region. The gateway policy is `permit` (default) or `review`. [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform#adding-hsm-paths)"
+  default     = {}
+
+  validation {
+    condition     = !var.enable_hsm || length(var.hsm_paths) >= 1
+    error_message = "At least one path must be set in `hsm_paths` when `enable_hsm` is `true`."
+  }
+
+  validation {
+    condition     = alltrue([for path in var.hsm_paths : contains(["permit", "review"], path.private_path_service_gateway_policy)])
+    error_message = "The `private_path_service_gateway_policy` value of each path in `hsm_paths` must be `permit` or `review`."
+  }
+}
+
+variable "hsm_server_ca_certificates" {
+  type        = map(string)
+  description = "The PEM server CA certificate of each path, keyed like `hsm_paths`. It is uploaded and activated for the path. [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform#adding-server-ca)"
+  default     = {}
+
+  validation {
+    condition     = !var.enable_hsm || toset(keys(var.hsm_server_ca_certificates)) == toset(keys(var.hsm_paths))
+    error_message = "The keys of `hsm_server_ca_certificates` must be the same as the keys of `hsm_paths`."
+  }
+}
+
+variable "hsm_path_poll_timeout_seconds" {
+  type        = number
+  description = "Maximum time, in seconds, to wait for each path to complete. With the `review` policy, approve the connection within this time, or approve it and run the apply again."
+  default     = 900
+
+  validation {
+    condition     = var.hsm_path_poll_timeout_seconds > 0
+    error_message = "The `hsm_path_poll_timeout_seconds` value must be greater than 0."
+  }
+}
+
+variable "hsm_path_poll_interval_seconds" {
+  type        = number
+  description = "The number of seconds between two health checks of a path."
+  default     = 20
+
+  validation {
+    condition     = var.hsm_path_poll_interval_seconds > 0
+    error_message = "The `hsm_path_poll_interval_seconds` value must be greater than 0."
+  }
+}
+
+variable "hsm_client_certificate" {
+  type = object({
+    name        = string
+    signed_cert = optional(string)
+  })
+  description = "Client certificate for the HSM. Leave `signed_cert` unset on the first apply, sign the CSR output with the partition CA, then set it and apply again. [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform#signing-csr-registering-client-hsm)"
+  default     = null
+
+  validation {
+    condition     = !var.enable_hsm || var.hsm_client_certificate != null
+    error_message = "A value must be passed for `hsm_client_certificate` when `enable_hsm` is `true`."
+  }
+}
+
+variable "hsm_ha_groups" {
+  type = map(object({
+    name           = string
+    group_label    = string
+    group_serial   = string
+    member_serials = list(string)
+  }))
+  description = "HA groups of HSM partitions, keyed by a short name. `group_label` and `group_serial` cannot be changed later. [Learn more](https://cloud.ibm.com/docs/secrets-manager?topic=secrets-manager-vault-dedicated-hsm-destinations&interface=terraform#creating-hsm-ha-groups)"
+  default     = {}
+}
