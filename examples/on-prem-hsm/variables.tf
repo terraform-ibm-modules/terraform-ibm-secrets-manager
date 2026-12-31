@@ -9,6 +9,16 @@ variable "existing_sm_instance_crn" {
   description = "The CRN of an existing Vault Dedicated Secrets Manager instance."
 }
 
+variable "endpoint_type" {
+  type        = string
+  description = "The type of endpoint (public or private) to connect to the Secrets Manager API. The Terraform provider uses this endpoint type to interact with the Secrets Manager API."
+  default     = "public"
+  validation {
+    condition     = contains(["public", "private"], var.endpoint_type)
+    error_message = "The specified `endpoint_type` is not valid. Possible values are `public` or `private`."
+  }
+}
+
 variable "hsm_destination" {
   type = object({
     name        = string

@@ -58,6 +58,7 @@ No resources.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
+| <a name="input_endpoint_type"></a> [endpoint\_type](#input\_endpoint\_type) | The type of endpoint (public or private) to connect to the Secrets Manager API. The Terraform provider uses this endpoint type to interact with the Secrets Manager API. | `string` | `"public"` | no |
 | <a name="input_existing_sm_instance_crn"></a> [existing\_sm\_instance\_crn](#input\_existing\_sm\_instance\_crn) | The CRN of an existing Vault Dedicated Secrets Manager instance. | `string` | n/a | yes |
 | <a name="input_hsm_client_certificate"></a> [hsm\_client\_certificate](#input\_hsm\_client\_certificate) | Client certificate for the HSM. Leave `signed_cert` unset on the first apply, sign the CSR output with the partition CA, then set it and apply again. | <pre>object({<br/>    name        = string<br/>    signed_cert = optional(string)<br/>  })</pre> | n/a | yes |
 | <a name="input_hsm_destination"></a> [hsm\_destination](#input\_hsm\_destination) | The HSM destination to create. `vendor` must be `thales_luna`. Quota: 1 destination per vendor per instance. | <pre>object({<br/>    name        = string<br/>    vendor      = optional(string, "thales_luna")<br/>    description = optional(string)<br/>  })</pre> | n/a | yes |

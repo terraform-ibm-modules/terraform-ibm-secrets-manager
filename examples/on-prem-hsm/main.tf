@@ -6,11 +6,11 @@
 ##############################################################################
 
 module "secrets_manager" {
-  source                   = "../.."
-  resource_group_id        = null # not used when passing `existing_sm_instance_crn`
-  secrets_manager_name     = "existing"
-  existing_sm_instance_crn = var.existing_sm_instance_crn
-
+  source                         = "../.."
+  resource_group_id              = null # not used when passing `existing_sm_instance_crn`
+  secrets_manager_name           = "existing"
+  existing_sm_instance_crn       = var.existing_sm_instance_crn
+  endpoint_type                  = var.endpoint_type
   enable_hsm                     = true
   hsm_destination                = var.hsm_destination
   hsm_paths                      = var.hsm_paths

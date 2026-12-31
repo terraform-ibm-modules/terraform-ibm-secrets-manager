@@ -270,6 +270,7 @@ module "hsm" {
   path_poll_interval_seconds = var.hsm_path_poll_interval_seconds
   client_certificate         = var.hsm_client_certificate
   ha_groups                  = var.hsm_ha_groups
+  endpoint_type              = var.endpoint_type
 }
 
 

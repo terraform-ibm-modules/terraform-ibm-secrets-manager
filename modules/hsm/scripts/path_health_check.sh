@@ -9,14 +9,21 @@
 #   3. Stops when the path is `completed` or is in a state that cannot complete
 #
 # Required env vars: IAM_TOKEN, REGION, INSTANCE_ID, DESTINATION_ID, PATH_ID,
-# PATH_NAME, GATEWAY_CRN, TIMEOUT and INTERVAL. Needs bash, curl and awk.
+# PATH_NAME, GATEWAY_CRN, TIMEOUT and INTERVAL.
+# Optional env var: ENDPOINT_TYPE (`public` by default, or `private` to use the private endpoint).
+# Needs bash, curl and awk.
 #
 # Exit codes: 0 completed, 1 cannot complete, 2 timed out.
 ##############################################################################
 
 set -u
 
-path_url="https://${REGION}.secrets-manager.cloud.ibm.com/v2/instances/${INSTANCE_ID}/hsm_destinations/${DESTINATION_ID}/paths/${PATH_ID}"
+if [ "${ENDPOINT_TYPE:-public}" = "private" ]; then
+  host="private.${REGION}.secrets-manager.cloud.ibm.com"
+else
+  host="${REGION}.secrets-manager.cloud.ibm.com"
+fi
+path_url="https://${host}/v2/instances/${INSTANCE_ID}/hsm_destinations/${DESTINATION_ID}/paths/${PATH_ID}"
 auth="Bearer ${IAM_TOKEN#Bearer }" # pragma: allowlist secret
 SECONDS=0
 attempt=0

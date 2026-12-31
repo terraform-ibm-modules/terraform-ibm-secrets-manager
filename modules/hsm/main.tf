@@ -166,6 +166,7 @@ resource "terraform_data" "path_health_check" {
       GATEWAY_CRN    = each.value.private_path_service_gateway_crn
       TIMEOUT        = tostring(var.path_poll_timeout_seconds)
       INTERVAL       = tostring(var.path_poll_interval_seconds)
+      ENDPOINT_TYPE  = var.endpoint_type
     }
   }
 }

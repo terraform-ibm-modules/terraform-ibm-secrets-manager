@@ -8,6 +8,21 @@ variable "existing_sm_instance_crn" {
   }
 }
 
+variable "endpoint_type" {
+  type        = string
+  description = "The type of endpoint (public or private) to connect to the Secrets Manager API. The Terraform provider uses this endpoint type to interact with the Secrets Manager API."
+  default     = "public"
+  validation {
+    condition     = contains(["public", "private"], var.endpoint_type)
+    error_message = "The specified `endpoint_type` is not valid. Possible values are `public` or `private`."
+  }
+
+  validation {
+    condition     = !(var.endpoint_type == "public" && try(jsondecode(data.ibm_resource_instance.sm_instance.parameters_json)["allowed_network"], null) == "private-only")
+    error_message = "The Secrets Manager instance `allowed_network` is `private-only`, so `endpoint_type` must be `private`. It is not allowed to have conflicting `endpoint_type` and `allowed_network` values."
+  }
+}
+
 variable "destination" {
   type = object({
     name        = string
